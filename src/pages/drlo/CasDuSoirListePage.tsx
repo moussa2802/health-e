@@ -85,30 +85,42 @@ const CasDuSoirListePage: React.FC = () => {
   const hs = liste.histoires;
   const nb = (o: Onglet) => (o === 'tous' ? hs.length : hs.filter(h => rayonsDe(h).includes(o)).length);
   const affiches = hs.filter(h => onglet === 'tous' || rayonsDe(h).includes(onglet));
+  const cabinet = SEANCES_VIDEO.filter(x => x.publique || liste.proprio).sort((a, b) => b.n - a.n);
   const seances = SEANCES.filter(x => onglet === 'tous' || x.categorie === onglet);
   const chip = (actif: boolean): React.CSSProperties => ({ minHeight: 44, padding: '0 16px', borderRadius: 999, cursor: 'pointer', fontSize: 14, fontWeight: 700, whiteSpace: 'nowrap', fontFamily: 'inherit', border: `1px solid ${actif ? palette.accent : DC.line}`, background: actif ? palette.accent : 'transparent', color: actif ? '#1C1612' : DC.text });
 
   return (
     <DrLoShell narrow backDirect back={{ to: '/', label: 'Retour à l\'accueil' }} palette={palette}>
-      <h1 style={{ margin: '18px 0 0', fontFamily: 'Fraunces, serif', fontSize: 30, lineHeight: 1.15, color: DC.title }}>Le cas du soir</h1>
-      <p style={{ margin: '8px 0 14px', fontSize: 15, lineHeight: 1.5, color: DC.soft }}>Une histoire en plusieurs épisodes, un par soir. À la fin de chacun, tu votes : qu'aurais-tu fait ?</p>
-      {/* Les séances en vidéo du cabinet de Dr Lô : en tête, c'est là qu'arrive le lien en bio (« Touche « Mon mari ne m'aime pas » ») */}
-      {SEANCES_VIDEO.filter(x => x.publique || liste.proprio).map(x => (
-        <section key={x.id} aria-label={`Séance ${x.n} : ${x.titre}`} style={{ margin: '0 0 16px', borderRadius: 18, overflow: 'hidden', border: `1px solid ${palette.accent}`, background: DC.glass }}>
-          <Link to={`/cas-du-soir/seance/${x.id}`} className="drl-btn" style={{ display: 'flex', gap: 12, alignItems: 'center', padding: 12, textDecoration: 'none', color: DC.title }}>
-            <img src={x.affiche} alt="" style={{ width: 72, height: 96, borderRadius: 12, objectFit: 'cover', flex: 'none' }} />
-            <span style={{ minWidth: 0 }}>
-              <span style={{ display: 'block', fontSize: 13, fontWeight: 700, letterSpacing: '.05em', color: palette.accent }}>LE CABINET DE DR LÔ · SÉANCE {x.n}{!x.publique && ' · VISIBLE PAR TOI SEULEMENT'}</span>
-              <span style={{ display: 'block', marginTop: 3, fontFamily: 'Fraunces, serif', fontSize: 19, lineHeight: 1.15, fontWeight: 600 }}>{x.titre}</span>
-              <span style={{ display: 'block', marginTop: 4, fontSize: 13, lineHeight: 1.4, color: DC.soft }}>{x.accroche}</span>
-            </span>
-          </Link>
-          <div style={{ display: 'flex', gap: 8, padding: '0 12px 12px' }}>
-            <Link to={x.exercice.lien} className="drl-btn" style={{ flex: 1.4, display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: 46, borderRadius: 999, background: palette.accent, color: '#1C1612', fontSize: 14.5, fontWeight: 700, textDecoration: 'none', textAlign: 'center', padding: '0 10px' }}>{x.exercice.bouton}</Link>
-            <Link to={`/cas-du-soir/seance/${x.id}`} className="drl-btn" style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: 46, borderRadius: 999, border: `1px solid ${DC.line}`, color: DC.text, fontSize: 14.5, fontWeight: 600, textDecoration: 'none' }}>Voir la vidéo</Link>
+      <h1 style={{ margin: '18px 0 0', fontFamily: 'Fraunces, serif', fontSize: 30, lineHeight: 1.15, color: DC.title }}>{cabinet.length > 0 ? 'Le cas du soir et le cabinet de Dr Lô' : 'Le cas du soir'}</h1>
+      {/* Le cabinet de Dr Lô : sa propre bande en tête (proposition 1 validée le 28/11), la séance la plus récente en premier.
+          C'est là qu'arrive le lien en bio les soirs de séance. */}
+      {cabinet.length > 0 && (
+        <section aria-label="Le cabinet de Dr Lô" style={{ margin: '14px 0 22px' }}>
+          <p style={{ margin: 0, fontSize: 13, fontWeight: 700, letterSpacing: '.08em', color: palette.accent }}>LE CABINET DE DR LÔ</p>
+          <p style={{ margin: '4px 0 10px', fontSize: 15, lineHeight: 1.45, color: DC.soft }}>Une séance en vidéo, puis un exercice pour toi.</p>
+          <div style={{ display: 'flex', gap: 10, overflowX: 'auto', scrollSnapType: 'x mandatory', scrollbarWidth: 'none', padding: '0 0 2px' }}>
+            {cabinet.map((x, i) => (
+              <Link key={x.id} to={`/cas-du-soir/seance/${x.id}`} aria-label={`Séance ${x.n} : ${x.titre}`} className="drl-btn"
+                style={{ flex: '0 0 min(76%, 290px)', scrollSnapAlign: 'start', display: 'flex', flexDirection: 'column', padding: 10, borderRadius: 18, border: `1px solid ${i === 0 ? palette.accent : DC.line}`, background: DC.glass, textDecoration: 'none', color: DC.title }}>
+                <span style={{ position: 'relative', display: 'block' }}>
+                  <img src={x.affiche} alt="" style={{ display: 'block', width: '100%', aspectRatio: '16 / 10', borderRadius: 12, objectFit: 'cover' }} />
+                  {i === 0 && <span style={{ position: 'absolute', top: 8, left: 8, padding: '3px 9px', borderRadius: 999, background: palette.accent, color: '#1C1612', fontSize: 13, fontWeight: 700 }}>Nouveau</span>}
+                </span>
+                <span style={{ display: 'block', marginTop: 9, fontSize: 13, fontWeight: 700, letterSpacing: '.05em', color: palette.accent }}>SÉANCE {x.n} · {x.minutes} MIN{!x.publique && ' · VISIBLE PAR TOI SEULEMENT'}</span>
+                <span style={{ display: 'block', marginTop: 2, fontFamily: 'Fraunces, serif', fontSize: 20, lineHeight: 1.15, fontWeight: 600 }}>{x.titre}</span>
+                <span style={{ marginTop: 'auto', paddingTop: 10, display: 'block' }}>
+                  <span style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: 44, borderRadius: 999, background: palette.accent, color: '#1C1612', fontSize: 14.5, fontWeight: 700, textAlign: 'center', padding: '0 10px' }}>Regarder et faire l'exercice</span>
+                </span>
+              </Link>
+            ))}
+            <div aria-hidden="true" style={{ flex: '0 0 120px', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', textAlign: 'center', padding: 10, borderRadius: 18, border: `1px dashed ${DC.line}`, color: DC.faint, fontSize: 13 }}>
+              <span style={{ fontFamily: 'Fraunces, serif', fontSize: 16, color: DC.soft, marginBottom: 4 }}>Séance {cabinet[0].n + 1}</span>Bientôt
+            </div>
           </div>
         </section>
-      ))}
+      )}
+      <p style={{ margin: cabinet.length > 0 ? '0 0 2px' : '14px 0 2px', fontSize: 13, fontWeight: 700, letterSpacing: '.08em', color: palette.accent }}>LES CAS DU SOIR</p>
+      <p style={{ margin: '2px 0 12px', fontSize: 15, lineHeight: 1.5, color: DC.soft }}>Une histoire en plusieurs épisodes, un par soir. À la fin de chacun, tu votes : qu'aurais-tu fait ?</p>
       <div ref={barre} role="tablist" aria-label="Choisir une catégorie" onKeyDown={touche} style={{ display: 'flex', gap: 8, overflowX: 'auto', padding: '2px 0 12px', scrollbarWidth: 'none' }}>
         {ONGLETS.map(o => (
           <button key={o.id} type="button" role="tab" id={`onglet-${o.id}`} data-onglet={o.id} aria-selected={onglet === o.id} aria-controls="cas-panneau" tabIndex={onglet === o.id ? 0 : -1}

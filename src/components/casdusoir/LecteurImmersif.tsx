@@ -95,7 +95,14 @@ const LecteurImmersif: React.FC<{
   // Les plans vivants (si l'épisode en a) : à la place de l'image fixe ; le texte se place sous le cadre, plus bas quand Dr Lô prend l'écran
   const scene = minutage?.scene && audioSrc && minutage.scene.lignes.length === minutage.lignes.length ? minutage.scene : null;
   const [drlo, setDrlo] = useState(false);
-  const temps = useCallback(() => controle.current?.time?.() ?? 0, []);
+  // « Lire sans le son » : c'est la lecture (le défilement) qui fait avancer les images, pas l'audio
+  const [sansSon, setSansSon] = useState(false);
+  const sansSonRef = useRef(false);
+  const tLecture = useRef(0);
+  const [aDefile, setADefile] = useState(false);
+  const temps = useCallback(() => (sansSonRef.current ? tLecture.current : controle.current?.time?.() ?? 0), []);
+  // Le texte reste à la même hauteur pendant toute la lecture silencieuse : sous le cadre, et sous les fiches si Dr Lô en a
+  const hautSilence = scene?.drlo ? 0.98 : 0.76;
   const imgs = useMemo(() => minutage?.images ?? [], [minutage]);
   const srcs = useMemo(() => {
     const liste = imgs.length ? imgs.map(x => `${DOSSIER}${x.image}`) : [];
@@ -162,9 +169,23 @@ const LecteurImmersif: React.FC<{
   }, [phase, synchro, joue, libre, lignes, minutage]); // eslint-disable-line react-hooks/exhaustive-deps
   // Dès que la personne pose le doigt (ou la molette) sur le texte, elle reprend la main : le défilement automatique s'arrête
   const reprendre = () => { if (joue && synchro && !libre) setLibre(true); };
+  // Lecture silencieuse : la phrase lue est celle qui passe au tiers haut du texte ; le temps glisse d'une phrase à l'autre avec le doigt
+  const surDefilement = () => {
+    if (!sansSonRef.current) return;
+    const box = tx.current; if (!box) return;
+    if (box.scrollTop > 12 && !aDefile) setADefile(true);
+    const c = centres.current; if (c.length !== lignes.length || !lignes.length) return;
+    const point = box.scrollTop + box.clientHeight * 0.3;
+    let i = 0; while (i + 1 < c.length && c[i + 1] <= point) i += 1;
+    const suivante = lignes[i + 1];
+    const f = suivante && c[i + 1] > c[i] ? Math.min(1, Math.max(0, (point - c[i]) / (c[i + 1] - c[i]))) : 0;
+    tLecture.current = lignes[i].t0 + ((suivante ? suivante.t0 : lignes[i].t0) - lignes[i].t0) * f;
+  };
   const revenir = () => setLibre(false);
 
   const commencer = (avecSon: boolean) => {
+    sansSonRef.current = !avecSon; setSansSon(!avecSon);
+    if (!avecSon) { tLecture.current = 0; setADefile(false); if (tx.current) tx.current.scrollTop = 0; }
     setPhase('lecture');
     if (avecSon && audioSrc) { if (pret) controle.current?.seek(0); else veutJouer.current = true; }
   };
@@ -210,11 +231,12 @@ const LecteurImmersif: React.FC<{
       )}
 
       {/* 2. La lecture : le texte qui monte et se dissout */}
-      <div style={{ position: 'absolute', left: 0, right: 0, top: scene ? `calc(${HAUT_CADRE} + ${CADRE} * ${drlo ? 0.98 : 0.76})` : 'calc(64px + env(safe-area-inset-top, 0px))', bottom: audioSrc ? 86 : 0, zIndex: 3, opacity: lecture ? 1 : 0, pointerEvents: lecture ? 'auto' : 'none', transition: 'opacity .5s, top .9s ease',
-        WebkitMaskImage: 'linear-gradient(to bottom, transparent 0, #000 34%, #000 100%)', maskImage: 'linear-gradient(to bottom, transparent 0, #000 34%, #000 100%)' }}>
-      <div ref={tx} onTouchStart={reprendre} onWheel={reprendre} onPointerDown={e => { if (e.pointerType === 'mouse') reprendre(); }} tabIndex={lecture ? 0 : -1} aria-hidden={!lecture} aria-label="Le texte"
+      <div style={{ position: 'absolute', left: 0, right: 0, top: scene ? `calc(${HAUT_CADRE} + ${CADRE} * ${sansSon ? hautSilence : drlo ? 0.98 : 0.76})` : 'calc(64px + env(safe-area-inset-top, 0px))', bottom: audioSrc && !sansSon ? 86 : 0, zIndex: 3, opacity: lecture ? 1 : 0, pointerEvents: lecture ? 'auto' : 'none', transition: 'opacity .5s, top .9s ease',
+        // sans le son, le texte doit se voir tout de suite : un fondu court en haut seulement
+        WebkitMaskImage: `linear-gradient(to bottom, transparent 0, #000 ${sansSon ? 7 : 34}%, #000 100%)`, maskImage: `linear-gradient(to bottom, transparent 0, #000 ${sansSon ? 7 : 34}%, #000 100%)` }}>
+      <div ref={tx} onScroll={surDefilement} onTouchStart={reprendre} onWheel={reprendre} onPointerDown={e => { if (e.pointerType === 'mouse') reprendre(); }} tabIndex={lecture ? 0 : -1} aria-hidden={!lecture} aria-label="Le texte"
         style={{ position: 'absolute', inset: 0, overflowY: lecture ? 'auto' : 'hidden', scrollbarWidth: 'none', overscrollBehavior: 'contain', WebkitOverflowScrolling: 'touch' }}>
-        <div style={{ padding: `${synchro ? '45vh' : '34vh'} 22px 30vh`, maxWidth: 520, margin: '0 auto' }}>
+        <div style={{ padding: `${sansSon ? (scene ? '22px' : '30vh') : synchro ? '45vh' : '34vh'} 22px 30vh`, maxWidth: 520, margin: '0 auto' }}>
           {lignes.map((l, k) => {
             const on = synchro && k === idxL;
             const passe = synchro && k < idxL;
@@ -222,7 +244,7 @@ const LecteurImmersif: React.FC<{
             return (
               <p key={k} ref={el => { refs.current[k] = el; }} onClick={synchro ? () => { setLibre(false); controle.current?.seek(l.t0); } : undefined}
                 style={{ margin: '0 0 16px', cursor: synchro ? 'pointer' : 'default', fontFamily: 'Fraunces, serif', fontSize: 19, lineHeight: 1.5, whiteSpace: 'pre-line',
-                  color: on ? INK : passe ? 'rgba(251,245,234,.38)' : 'rgba(251,245,234,.62)', transform: on ? 'scale(1.045)' : 'none', transformOrigin: 'left center', transition: 'color .5s ease, transform .5s ease', willChange: synchro ? 'transform, color' : undefined }}>
+                  color: on ? INK : passe ? 'rgba(251,245,234,.38)' : synchro ? 'rgba(251,245,234,.62)' : 'rgba(251,245,234,.92)', transform: on ? 'scale(1.045)' : 'none', transformOrigin: 'left center', transition: 'color .5s ease, transform .5s ease', willChange: synchro ? 'transform, color' : undefined }}>
                 {!narr && <span style={{ display: 'block', fontFamily: 'inherit', fontSize: 12, fontWeight: 700, letterSpacing: '.04em', color: accent, marginBottom: 1 }}>{l.qui}</span>}
                 {l.texte}
               </p>
@@ -232,6 +254,14 @@ const LecteurImmersif: React.FC<{
         </div>
       </div>
       </div>
+      {/* Lecture silencieuse : on montre qu'il suffit de faire glisser le texte, jusqu'au premier geste */}
+      {lecture && sansSon && !aDefile && (
+        <div aria-hidden="true" className="cdsl-glisse" style={{ position: 'absolute', left: '50%', bottom: 'calc(18px + env(safe-area-inset-bottom, 0px))', transform: 'translateX(-50%)', zIndex: 7, display: 'flex', alignItems: 'center', gap: 6,
+          padding: '8px 14px', borderRadius: 999, background: 'rgba(30,22,16,.85)', border: `1px solid ${LINE}`, color: INK, fontSize: 13, fontWeight: 600, whiteSpace: 'nowrap', pointerEvents: 'none' }}>
+          <style>{`@keyframes cdsl-haut{0%,100%{transform:translateY(2px)}50%{transform:translateY(-3px)}}.cdsl-fl{animation:cdsl-haut 1.4s ease-in-out infinite}@media (prefers-reduced-motion: reduce){.cdsl-fl{animation:none}}`}</style>
+          <span className="cdsl-fl" style={{ color: accent }}>↑</span> Fais glisser pour lire la suite
+        </div>
+      )}
       {lecture && libre && synchro && (
         <button type="button" onClick={revenir} className="drl-btn"
           style={{ position: 'absolute', left: '50%', transform: 'translateX(-50%)', bottom: 98, zIndex: 7, minHeight: 40, padding: '0 16px', borderRadius: 999, border: 0, background: accent, color: '#1C1612', fontSize: 13, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>
@@ -241,7 +271,7 @@ const LecteurImmersif: React.FC<{
 
       {/* Le lecteur : toujours monté (le fichier se charge dès l'entrée), visible dès la lecture */}
       {audioSrc && (
-        <div style={{ position: 'absolute', left: 12, right: 12, bottom: 'calc(14px + env(safe-area-inset-bottom, 0px))', zIndex: 6, borderRadius: 999, padding: '0 12px', background: 'rgba(30,22,16,.82)', WebkitBackdropFilter: 'blur(14px)', backdropFilter: 'blur(14px)', border: `1px solid ${LINE}`, opacity: lecture && pret ? 1 : 0, pointerEvents: lecture ? 'auto' : 'none', transition: 'opacity .4s' }}>
+        <div style={{ position: 'absolute', left: 12, right: 12, bottom: 'calc(14px + env(safe-area-inset-bottom, 0px))', zIndex: 6, borderRadius: 999, padding: '0 12px', background: 'rgba(30,22,16,.82)', WebkitBackdropFilter: 'blur(14px)', backdropFilter: 'blur(14px)', border: `1px solid ${LINE}`, opacity: lecture && pret && !sansSon ? 1 : 0, pointerEvents: lecture && !sansSon ? 'auto' : 'none', transition: 'opacity .4s' }}>
           <LecteurAudio src={audioSrc} accent={accent} label="Écouter" style={{ marginTop: 0 }} onTime={onTime} onPret={onPret} onEnded={onEnded} controle={controle} />
         </div>
       )}
@@ -251,7 +281,7 @@ const LecteurImmersif: React.FC<{
         <div style={{ position: 'absolute', inset: 0, zIndex: 8, overflowY: 'auto', background: 'rgba(11,7,4,.82)', WebkitBackdropFilter: 'blur(10px)', backdropFilter: 'blur(10px)' }}>
           <div style={{ maxWidth: 520, margin: '0 auto', padding: 'calc(70px + env(safe-area-inset-top, 0px)) 18px calc(40px + env(safe-area-inset-bottom, 0px))' }}>
             {fin}
-            <button type="button" onClick={() => { setLibre(false); setPhase('lecture'); }} className="drl-btn" style={{ ...bouton, minHeight: 46, marginTop: 14, fontSize: 14, fontWeight: 500, border: `1px solid ${LINE}`, background: 'rgba(19,13,8,.5)', color: INK }}>Relire depuis le début</button>
+            <button type="button" onClick={() => { setLibre(false); if (sansSonRef.current) { tLecture.current = 0; if (tx.current) tx.current.scrollTop = 0; } setPhase('lecture'); }} className="drl-btn" style={{ ...bouton, minHeight: 46, marginTop: 14, fontSize: 14, fontWeight: 500, border: `1px solid ${LINE}`, background: 'rgba(19,13,8,.5)', color: INK }}>Relire depuis le début</button>
           </div>
         </div>
       )}

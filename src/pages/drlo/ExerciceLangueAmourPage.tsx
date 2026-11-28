@@ -67,7 +67,7 @@ const ExerciceLangueAmourPage: React.FC = () => {
       {kicker}
       <h1 style={{ margin: '6px 0 10px', fontFamily: 'Fraunces, serif', fontSize: 30, lineHeight: 1.12, color: DC.title }}>{seance.exercice.titre}</h1>
       <p style={{ margin: '0 0 8px', fontSize: 16, lineHeight: 1.55, color: DC.text }}>5 petites situations. Réponds avec ton cœur, pas avec ce que tu « devrais » répondre.</p>
-      <p style={{ margin: '0 0 20px', fontSize: 13.5, lineHeight: 1.5, color: DC.muted }}>Un exercice pour réfléchir sur soi, pas un test scientifique. Sans compte, gratuit.</p>
+      <p style={{ margin: '0 0 20px', fontSize: 13.5, lineHeight: 1.5, color: DC.muted }}>Un exercice pour réfléchir sur soi, pas un test scientifique. Sans compte, en une minute.</p>
       <button type="button" onClick={() => setEtape(0)} className="drl-btn" style={bouton}>Commencer</button>
     </DrLoShell>
   );

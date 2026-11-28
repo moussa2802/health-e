@@ -1,17 +1,16 @@
 /**
- * CasDuSoirCard — « Le cas du soir » sur l'accueil : une vitrine, pas une carte générique.
- *   - le cas du moment en grand (sa couverture, son titre), avec UN bouton : « Reprendre · épisode 4 » (ou « Commencer l'histoire »),
- *     et l'heure de la suite quand il faut attendre ;
- *   - dessous, la rangée de tous les cas (affiches) : un coup d'œil, et on voit qu'il y en a d'autres.
+ * CasDuSoirCard — l'entrée de la rubrique « Le cas du soir et le cabinet de Dr Lô » sur l'accueil (décision du 28/11/2026).
+ * L'accueil ne montre plus un cas en grand : il présente la rubrique (quelques affiches, ce qu'on y trouve) avec UN bouton
+ * pour l'ouvrir. Ce qui est à la une se voit dans la rubrique. Une seule ligne de plus pour qui lit déjà un cas : « Reprendre ».
  * N'apparaît que si le serveur répond « visible ». Aucun appel à l'IA.
  */
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { SectionTitle } from '../accueil/HomeParts';
+import { ArrowRight } from 'lucide-react';
 import { DC } from '../accueil/DrLoShell';
-import { Maj } from './CdsParts';
 import { IMAGES } from '../../config/images';
-import { getEpisodesDe, getEtatDuMoment, getListe, quandLabel, type CdsEtat } from '../../services/casDuSoirService';
+import { SEANCES_VIDEO } from '../../data/seances';
+import { getEpisodesDe, getEtatDuMoment, getListe, type CdsEtat } from '../../services/casDuSoirService';
 
 // Réponse gardée sur le téléphone : 10 minutes si visible, 6 heures si masqué (pour ne pas interroger le serveur à chaque accueil)
 const CACHE = 'he_cds_etat_v2';
@@ -23,7 +22,7 @@ const read = (): CdsEtat | null => {
   } catch { return null; }
 };
 
-type Liste = NonNullable<Awaited<ReturnType<typeof getListe>>['histoires']>;
+type Liste = Awaited<ReturnType<typeof getListe>>;
 type Episodes = Awaited<ReturnType<typeof getEpisodesDe>>;
 const RANG: Record<string, number> = { en_cours: 0, bientot: 1, termine: 2 };
 
@@ -39,63 +38,53 @@ const CasDuSoirCard: React.FC<{ accent: string }> = ({ accent }) => {
   const hid = h?.id;
   useEffect(() => {
     if (!hid) return;
-    getListe().then(l => setListe(l.histoires ?? null)).catch(() => {});
+    getListe().then(setListe).catch(() => {});
     getEpisodesDe(hid).then(setEps).catch(() => {});
   }, [hid]);
   if (!h) return null;
 
+  // Pour qui a déjà commencé le cas du moment : un raccourci discret vers son épisode
   const episodes = eps?.episodes ?? [];
   const lus = episodes.filter(e => e.etat === 'lu').length;
   const courant = episodes.find(e => e.etat === 'a_lire') ?? null;
-  const prochain = episodes.find(e => e.etat === 'prochain') ?? null;
-  const quand = prochain?.parution ? Maj(quandLabel(prochain.parution)) : 'Demain soir';
-  const kicker = courant && lus > 0 ? `CE SOIR · ÉPISODE ${courant.n} SUR ${h.total}` : !courant && prochain ? 'LA SUITE ARRIVE' : 'LE CAS DU SOIR';
-  const sous = courant && lus > 0
-    ? `${courant.titre ?? ''}${prochain ? ` · épisode ${prochain.n} : ${quand.toLowerCase()}, gratuit` : ''}`
-    : !courant && prochain ? `Épisode ${prochain.n} : ${quand.toLowerCase()}, gratuit` : h.accroche;
-  const cible = courant ? `/cas-du-soir/${h.id}/${courant.n}` : eps?.finie ? `/cas-du-soir/${h.id}/lecon` : `/cas-du-soir/${h.id}`;
-  const libelle = courant ? (lus > 0 ? `Reprendre · épisode ${courant.n}` : 'Commencer l\'histoire') : eps?.finie ? 'La leçon de Dr Lô' : 'Voir le cas';
-  const cas = liste ? [...liste].sort((a, b) => RANG[a.statut] - RANG[b.statut] || (a.ouverture ?? 0) - (b.ouverture ?? 0)) : [];
+  const reprendre = courant && lus > 0 ? { to: `/cas-du-soir/${h.id}/${courant.n}`, label: `Reprendre « ${h.titre} » · épisode ${courant.n}` } : null;
+
+  const seance = SEANCES_VIDEO.filter(x => x.publique || liste?.proprio || import.meta.env.DEV).sort((a, b) => b.n - a.n)[0];
+  const cas = liste?.histoires ? [...liste.histoires].sort((a, b) => RANG[a.statut] - RANG[b.statut] || (b.ouverture ?? 0) - (a.ouverture ?? 0)) : [];
+  const affiches = [...(seance ? [seance.affiche] : []), ...(cas.length ? cas.map(c => c.image || IMAGES.casDuSoir) : [h.image || IMAGES.casDuSoir])].slice(0, 3);
+  const nbCas = cas.length || 1;
+  // Le cabinet n'est nommé que lorsqu'une séance est visible (rien de caché ne se dévoile avant sa mise en ligne)
+  const nom = seance ? 'Le cas du soir et le cabinet de Dr Lô' : 'Le cas du soir';
 
   return (
-    <>
-      <SectionTitle>Le cas du soir</SectionTitle>
-      <section aria-label={h.titre} style={{ position: 'relative', height: 280, borderRadius: 20, overflow: 'hidden', background: '#000', border: `1px solid ${DC.line}` }}>
-        <img src={h.image || IMAGES.casDuSoir} alt="" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }} />
-        <span aria-hidden="true" style={{ position: 'absolute', inset: 0, background: 'linear-gradient(to bottom, rgba(10,6,3,.5) 0, rgba(10,6,3,0) 28%, rgba(10,6,3,.2) 45%, rgba(10,6,3,.94) 100%)' }} />
-        <div style={{ position: 'absolute', inset: 0, padding: 14, display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
-          <span style={{ alignSelf: 'flex-start', fontSize: 10.5, fontWeight: 700, letterSpacing: '.05em', borderRadius: 99, padding: '5px 10px', background: 'rgba(19,13,8,.68)', color: accent }}>{kicker}{etat?.apercu ? ' · APERÇU' : ''}</span>
-          <div>
-            <h2 style={{ margin: '0 0 4px', fontFamily: 'Fraunces, serif', fontSize: 24, lineHeight: 1.1, fontWeight: 600, color: DC.title, textWrap: 'balance' as React.CSSProperties['textWrap'] }}>{h.titre}</h2>
-            <p style={{ margin: 0, fontSize: 13, lineHeight: 1.4, color: DC.soft, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{sous}</p>
-            <Link to={cible} className="drl-btn" style={{ marginTop: 12, minHeight: 48, borderRadius: 999, background: accent, color: '#1C1612', fontSize: 15, fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center', textDecoration: 'none' }}>{libelle}</Link>
-          </div>
-        </div>
-      </section>
-
-      {cas.length > 1 && (
-        <>
-          <SectionTitle aside={<Link to="/cas-du-soir" style={{ fontSize: 14, fontWeight: 700, color: DC.gold, textDecoration: 'none', minHeight: 44, display: 'inline-flex', alignItems: 'center' }}>Tout voir</Link>}>Les cas du soir</SectionTitle>
-          <div style={{ display: 'flex', gap: 8, overflowX: 'auto', margin: '0 -18px', padding: '0 18px 4px', scrollbarWidth: 'none' }}>
-            {cas.map(c => {
-              const etatCas = c.statut === 'termine' ? 'Terminé' : c.statut === 'bientot' ? (c.ouverture ? Maj(quandLabel(c.ouverture)) : 'Bientôt') : 'Ouvert';
-              return (
-                <Link key={c.id} to={`/cas-du-soir/${c.id}`} aria-label={`${c.titre}, ${etatCas}`} className="drl-btn"
-                  style={{ position: 'relative', flex: '0 0 112px', aspectRatio: '3 / 4.2', borderRadius: 14, overflow: 'hidden', background: '#000', textDecoration: 'none', color: DC.title, border: `1px solid ${DC.line}` }}>
-                  <img src={c.image || IMAGES.casDuSoir} alt="" loading="lazy" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }} />
-                  <span aria-hidden="true" style={{ position: 'absolute', inset: 0, background: 'linear-gradient(to bottom, rgba(10,6,3,.4), rgba(10,6,3,0) 35%, rgba(10,6,3,.92))' }} />
-                  <span style={{ position: 'absolute', left: 6, top: 6, display: 'flex', gap: 3, flexWrap: 'wrap' }}>
-                    <span style={{ fontSize: 9, fontWeight: 700, borderRadius: 99, padding: '3px 7px', background: c.statut === 'en_cours' ? accent : 'rgba(19,13,8,.7)', color: c.statut === 'en_cours' ? '#1C1612' : DC.soft }}>{etatCas}</span>
-                    {c.adultes && <span style={{ fontSize: 9, fontWeight: 700, borderRadius: 99, padding: '3px 7px', background: 'rgba(19,13,8,.7)', color: DC.soft }}>18+</span>}
-                  </span>
-                  <span style={{ position: 'absolute', left: 8, right: 8, bottom: 8, fontFamily: 'Fraunces, serif', fontSize: 12.5, lineHeight: 1.1, fontWeight: 600, textWrap: 'balance' as React.CSSProperties['textWrap'] }}>{c.titre}</span>
-                </Link>
-              );
-            })}
-          </div>
-        </>
+    <section aria-label={nom}
+      style={{ marginTop: 18, padding: 16, borderRadius: 22, border: `1px solid ${accent}55`, background: `radial-gradient(80% 70% at 100% 0%, ${accent}26, transparent 70%), ${DC.glass}` }}>
+      <div aria-hidden="true" style={{ position: 'relative', height: 132, marginBottom: 14 }}>
+        {affiches.map((src, i) => {
+          const pos = (affiches.length === 3 ? [{ left: '50%', rot: 0, z: 3 }, { left: '24%', rot: -8, z: 2 }, { left: '76%', rot: 8, z: 1 }]
+            : affiches.length === 2 ? [{ left: '60%', rot: 5, z: 2 }, { left: '40%', rot: -6, z: 1 }] : [{ left: '50%', rot: 0, z: 1 }])[i];
+          return (
+            <img key={i} src={src} alt="" loading="lazy"
+              style={{ position: 'absolute', top: i ? 10 : 0, left: pos.left, width: 92, height: 126, transform: `translateX(-50%) rotate(${pos.rot}deg)`, zIndex: pos.z, objectFit: 'cover', borderRadius: 14, border: '2px solid #1C150F', boxShadow: '0 10px 24px rgba(0,0,0,.45)' }} />
+          );
+        })}
+      </div>
+      <p style={{ margin: 0, fontSize: 13, fontWeight: 700, letterSpacing: '.1em', color: accent }}>CHAQUE SOIR SUR HEALTH-E</p>
+      <h2 style={{ margin: '4px 0 6px', fontFamily: 'Fraunces, serif', fontSize: 24, lineHeight: 1.15, fontWeight: 600, color: DC.title }}>{nom}</h2>
+      <p style={{ margin: 0, fontSize: 15, lineHeight: 1.5, color: DC.soft }}>
+        {nbCas > 1 ? `${nbCas} histoires` : 'Une histoire'} en épisodes, un par soir : tu votes, puis Dr Lô explique.{seance ? ' Et des séances en vidéo, avec un exercice pour toi.' : ''}
+      </p>
+      <Link to="/cas-du-soir" className="drl-btn"
+        style={{ marginTop: 14, minHeight: 50, borderRadius: 999, background: accent, color: '#1C1612', fontSize: 16, fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, textDecoration: 'none' }}>
+        Ouvrir la rubrique <ArrowRight size={18} aria-hidden="true" />
+      </Link>
+      {reprendre && (
+        <Link to={reprendre.to} className="drl-btn"
+          style={{ marginTop: 6, minHeight: 44, display: 'flex', alignItems: 'center', justifyContent: 'center', textAlign: 'center', fontSize: 14, fontWeight: 700, color: DC.soft, textDecoration: 'none' }}>
+          {reprendre.label}
+        </Link>
       )}
-    </>
+    </section>
   );
 };
 

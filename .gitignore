@@ -66,3 +66,10 @@ scripts/serviceAccountKey.json
 !netlify.toml
 !vercel.json
 _to_delete/
+
+# Chiffres internes (agents)
+docs/stats/
+docs/agents/rapports/
+
+# Montage vidéo (rushes, rendus) : hors dépôt
+promo/
