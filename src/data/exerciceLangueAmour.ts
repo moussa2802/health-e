@@ -1,5 +1,5 @@
 /**
- * L'exercice « Quelle est ta langue de l'amour ? » (séance vidéo 1 du cabinet de Dr Lô, « Mon mari ne m'aime pas »).
+ * L'exercice « Quelle est ta langue de l'amour ? » (séance vidéo 1 du cabinet, « Mon mari ne m'aime pas »).
  * Validé par Papa Moussa le 28/11/2026 (Claude outputs/seances/videos/E01_exercice_langue_amour.md).
  * Un exercice pour réfléchir, PAS un test : les « cinq langues » viennent d'un livre grand public (Chapman), sans
  * validation clinique ; il n'est donc jamais rangé parmi les tests. 5 situations, une réponse par langue, la carte

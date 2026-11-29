@@ -9,6 +9,8 @@ import { DC } from '../accueil/DrLoShell';
 import { getChainesVitrine, type ChaineVitrine } from '../../services/drloChannelService';
 
 const MONTRES = 4;
+// Les titres commencent souvent par « Épisode 1 — » : le numéro est déjà affiché à gauche
+const sansNumero = (t: string) => t.replace(/^\s*épisode\s*\d+\s*[—–:\-.]\s*/i, '') || t;
 const duree = (s: number) => (s >= 60 ? `${Math.round(s / 60)} min` : `${Math.max(1, Math.round(s))} s`);
 
 export function useChainesVitrine(): ChaineVitrine[] {
@@ -39,7 +41,7 @@ const ChaineCarte: React.FC<{ c: ChaineVitrine; accent: string }> = ({ c, accent
               {eps.map(e => (
                 <li key={e.n} style={{ display: 'flex', alignItems: 'center', gap: 10, minHeight: 44, padding: '0 12px', borderRadius: 12, background: 'rgba(255,255,255,.04)', border: `1px solid ${DC.line}` }}>
                   <span style={{ flex: 'none', width: 22, fontSize: 13, fontWeight: 700, color: DC.muted }}>{e.n}</span>
-                  <span style={{ flex: 1, minWidth: 0, fontSize: 14.5, lineHeight: 1.3, color: DC.soft, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{e.title}</span>
+                  <span style={{ flex: 1, minWidth: 0, fontSize: 14.5, lineHeight: 1.3, color: DC.soft, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{sansNumero(e.title)}</span>
                   {e.hasAudio && e.audioSec > 0 && <span style={{ flex: 'none', fontSize: 13, color: DC.muted }}>{duree(e.audioSec)}</span>}
                   <Lock size={15} color={DC.muted} aria-label="pas encore ouvert" />
                 </li>

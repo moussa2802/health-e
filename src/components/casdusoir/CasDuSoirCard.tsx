@@ -1,5 +1,5 @@
 /**
- * CasDuSoirCard — l'entrée de la rubrique « Le cas du soir et le cabinet de Dr Lô » sur l'accueil (décision du 28/11/2026).
+ * CasDuSoirCard — l'entrée de la rubrique « Le cas du soir et le cabinet » sur l'accueil (décision du 28/11/2026).
  * L'accueil ne montre plus un cas en grand : il présente la rubrique (quelques affiches, ce qu'on y trouve) avec UN bouton
  * pour l'ouvrir. Ce qui est à la une se voit dans la rubrique. Une seule ligne de plus pour qui lit déjà un cas : « Reprendre ».
  * N'apparaît que si le serveur répond « visible ». Aucun appel à l'IA.
@@ -54,7 +54,7 @@ const CasDuSoirCard: React.FC<{ accent: string }> = ({ accent }) => {
   const affiches = [...(seance ? [seance.affiche] : []), ...(cas.length ? cas.map(c => c.image || IMAGES.casDuSoir) : [h.image || IMAGES.casDuSoir])].slice(0, 3);
   const nbCas = cas.length || 1;
   // Le cabinet n'est nommé que lorsqu'une séance est visible (rien de caché ne se dévoile avant sa mise en ligne)
-  const nom = seance ? 'Le cas du soir et le cabinet de Dr Lô' : 'Le cas du soir';
+  const nom = seance ? 'Le cas du soir et le cabinet' : 'Le cas du soir';
 
   return (
     <section aria-label={nom}
@@ -73,7 +73,7 @@ const CasDuSoirCard: React.FC<{ accent: string }> = ({ accent }) => {
       <h2 style={{ margin: '4px 0 6px', fontFamily: 'Fraunces, serif', fontSize: 24, lineHeight: 1.15, fontWeight: 600, color: DC.title }}>{nom}</h2>
       <p style={{ margin: 0, fontSize: 15, lineHeight: 1.5, color: DC.soft }}>
         {seance
-          ? 'Les cas du soir en épisodes, les séances en vidéo du cabinet, et bientôt les chaînes de Dr Lô.'
+          ? 'Les cas du soir en épisodes, les séances en vidéo du cabinet, et bientôt les chaînes.'
           : `${nbCas > 1 ? `${nbCas} histoires` : 'Une histoire'} en épisodes, un par soir : tu votes, puis Dr Lô explique.`}
       </p>
       <Link to="/cas-du-soir" className="drl-btn"

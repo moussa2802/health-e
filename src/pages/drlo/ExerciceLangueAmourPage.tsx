@@ -59,7 +59,7 @@ const ExerciceLangueAmourPage: React.FC = () => {
 
   const bouton: React.CSSProperties = { display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, width: '100%', minHeight: 52, padding: '0 18px', borderRadius: 999, border: 0, background: palette.accent, color: '#1C1612', fontSize: 16, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit', textDecoration: 'none' };
   const secondaire: React.CSSProperties = { ...bouton, minHeight: 48, marginTop: 10, background: 'transparent', border: `1px solid ${DC.line}`, color: DC.text, fontSize: 15, fontWeight: 600 };
-  const kicker = <p style={{ margin: '18px 0 0', fontSize: 13, fontWeight: 700, letterSpacing: '.08em', color: palette.accent }}>LE CABINET DE DR LÔ · EXERCICE{!seance.publique && ' · visible par toi seulement'}</p>;
+  const kicker = <p style={{ margin: '18px 0 0', fontSize: 13, fontWeight: 700, letterSpacing: '.08em', color: palette.accent }}>LE CABINET · EXERCICE{!seance.publique && ' · visible par toi seulement'}</p>;
 
   // L'entrée
   if (etape < 0) return (
@@ -122,7 +122,7 @@ const ExerciceLangueAmourPage: React.FC = () => {
             </div>
           );
         })}
-        <p style={{ margin: '16px 0 0', fontSize: 13, color: '#9C93A8' }}>Dr Lô · Le cabinet de Dr Lô · health-e.sn</p>
+        <p style={{ margin: '16px 0 0', fontSize: 13, color: '#9C93A8' }}>Le cabinet · health-e.sn</p>
       </div>
 
       <div style={{ marginTop: 16, padding: 16, borderRadius: 18, border: `1px solid ${DC.line}`, background: DC.glass }}>

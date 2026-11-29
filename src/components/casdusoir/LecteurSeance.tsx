@@ -1,5 +1,5 @@
 /**
- * LecteurSeance — une séance du « cabinet de Dr Lô », en plein écran, comme une conversation :
+ * LecteurSeance — une séance du « cabinet », en plein écran, comme une conversation :
  *   - Dr Lô parle (son passage audio, et son texte qui s'affiche), puis pose une question ;
  *   - la personne choisit l'une des deux réponses, avec ses mots : sa réponse s'affiche de son côté, et la suite dépend d'elle ;
  *   - à la fin, ce qu'elle retient (facultatif) et la suite (test, cas, boîte).

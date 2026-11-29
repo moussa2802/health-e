@@ -1,5 +1,5 @@
 /**
- * SeancePage — /cas-du-soir/seance/:id (et le lien court /s/:id) : une séance du « cabinet de Dr Lô » : en vidéo
+ * SeancePage — /cas-du-soir/seance/:id (et le lien court /s/:id) : une séance du « cabinet » : en vidéo
  * (SeanceVideoVue : le dialogue dessiné, puis l'exercice), ou en conversation
  * (Dr Lô parle, la personne choisit ses réponses, la suite en dépend). Ses réponses et ce qu'elle retient vont dans le carnet
  * « Séances » du journal : liés au compte (le compagnon s'en souvient, sur tous les appareils), ou gardés sur le téléphone
@@ -55,7 +55,7 @@ const SeanceConversation: React.FC<{ id: string }> = ({ id }) => {
 
   return (
     <DrLoShell narrow backDirect back={{ to: '/cas-du-soir', label: 'Le cas du soir' }} palette={palette}>
-      <LecteurSeance seance={s} kicker={`Le cabinet de Dr Lô · séance ${s.n}`} meta={`${s.minutes} min · c'est toi qui réponds · gratuite`}
+      <LecteurSeance seance={s} kicker={`Le cabinet · séance ${s.n}`} meta={`${s.minutes} min · c'est toi qui réponds · gratuite`}
         accent={palette.accent} onBack={() => navigate('/cas-du-soir')} onTermine={termine} onRetiens={t => garder(`Séance « ${s.titre} » : ce que je retiens\n${t}`)}
         apres={(
           <div>
