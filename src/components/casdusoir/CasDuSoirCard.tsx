@@ -72,7 +72,9 @@ const CasDuSoirCard: React.FC<{ accent: string }> = ({ accent }) => {
       <p style={{ margin: 0, fontSize: 13, fontWeight: 700, letterSpacing: '.1em', color: accent }}>CHAQUE SOIR SUR HEALTH-E</p>
       <h2 style={{ margin: '4px 0 6px', fontFamily: 'Fraunces, serif', fontSize: 24, lineHeight: 1.15, fontWeight: 600, color: DC.title }}>{nom}</h2>
       <p style={{ margin: 0, fontSize: 15, lineHeight: 1.5, color: DC.soft }}>
-        {nbCas > 1 ? `${nbCas} histoires` : 'Une histoire'} en épisodes, un par soir : tu votes, puis Dr Lô explique.{seance ? ' Et des séances en vidéo, avec un exercice pour toi.' : ''}
+        {seance
+          ? 'Les cas du soir en épisodes, les séances en vidéo du cabinet, et bientôt les chaînes de Dr Lô.'
+          : `${nbCas > 1 ? `${nbCas} histoires` : 'Une histoire'} en épisodes, un par soir : tu votes, puis Dr Lô explique.`}
       </p>
       <Link to="/cas-du-soir" className="drl-btn"
         style={{ marginTop: 14, minHeight: 50, borderRadius: 999, background: accent, color: '#1C1612', fontSize: 16, fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, textDecoration: 'none' }}>

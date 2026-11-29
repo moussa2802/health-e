@@ -12,6 +12,7 @@ import { Maj, PiedCas } from '../../components/casdusoir/CdsParts';
 import { IMAGES } from '../../config/images';
 import { getListe, quandLabel, setHistoire } from '../../services/casDuSoirService';
 import { SEANCES, SEANCES_PUBLIC, SEANCES_VIDEO } from '../../data/seances';
+import ChainesBientot, { useChainesVitrine } from '../../components/casdusoir/ChainesBientot';
 
 type Liste = Awaited<ReturnType<typeof getListe>>;
 
@@ -67,6 +68,7 @@ const Affiche: React.FC<{ h: Histoire; accent: string }> = ({ h, accent }) => {
 
 const CasDuSoirListePage: React.FC = () => {
   const palette = usePalette();
+  const vitrine = useChainesVitrine();
   const [liste, setListe] = useState<Liste | null>(null);
   const [onglet, setOnglet] = useState<Onglet>(lireOnglet);
   const barre = useRef<HTMLDivElement | null>(null);
@@ -85,6 +87,7 @@ const CasDuSoirListePage: React.FC = () => {
   const hs = liste.histoires;
   const nb = (o: Onglet) => (o === 'tous' ? hs.length : hs.filter(h => rayonsDe(h).includes(o)).length);
   const affiches = hs.filter(h => onglet === 'tous' || rayonsDe(h).includes(onglet));
+  const chaines = vitrine;
   const cabinet = SEANCES_VIDEO.filter(x => x.publique || liste.proprio).sort((a, b) => b.n - a.n);
   const seances = SEANCES.filter(x => onglet === 'tous' || x.categorie === onglet);
   const chip = (actif: boolean): React.CSSProperties => ({ minHeight: 44, padding: '0 16px', borderRadius: 999, cursor: 'pointer', fontSize: 14, fontWeight: 700, whiteSpace: 'nowrap', fontFamily: 'inherit', border: `1px solid ${actif ? palette.accent : DC.line}`, background: actif ? palette.accent : 'transparent', color: actif ? '#1C1612' : DC.text });
@@ -92,10 +95,19 @@ const CasDuSoirListePage: React.FC = () => {
   return (
     <DrLoShell narrow backDirect back={{ to: '/', label: 'Retour à l\'accueil' }} palette={palette}>
       <h1 style={{ margin: '18px 0 0', fontFamily: 'Fraunces, serif', fontSize: 30, lineHeight: 1.15, color: DC.title }}>{cabinet.length > 0 ? 'Le cas du soir et le cabinet de Dr Lô' : 'Le cas du soir'}</h1>
+      {/* Trois rendez-vous dans la même rubrique (28/11) : un sommaire pour aller droit à chacun */}
+      {(cabinet.length > 0 || chaines.length > 0) && (
+        <nav aria-label="Dans cette rubrique" style={{ display: 'flex', gap: 8, overflowX: 'auto', scrollbarWidth: 'none', margin: '12px 0 0' }}>
+          {[...(cabinet.length ? [{ id: 'cabinet', label: 'Le cabinet' }] : []), { id: 'cas', label: 'Cas du soir' }, ...(chaines.length ? [{ id: 'chaines', label: 'Chaînes' }] : [])].map(x => (
+            <a key={x.id} href={`#${x.id}`} onClick={e => { e.preventDefault(); document.getElementById(x.id)?.scrollIntoView({ behavior: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' }); }}
+              className="drl-btn" style={{ flex: 'none', display: 'inline-flex', alignItems: 'center', minHeight: 44, padding: '0 16px', borderRadius: 999, border: `1px solid ${DC.line}`, color: DC.text, fontSize: 14, fontWeight: 700, textDecoration: 'none' }}>{x.label}</a>
+          ))}
+        </nav>
+      )}
       {/* Le cabinet de Dr Lô : sa propre bande en tête (proposition 1 validée le 28/11), la séance la plus récente en premier.
           C'est là qu'arrive le lien en bio les soirs de séance. */}
       {cabinet.length > 0 && (
-        <section aria-label="Le cabinet de Dr Lô" style={{ margin: '14px 0 22px' }}>
+        <section id="cabinet" aria-label="Le cabinet de Dr Lô" style={{ margin: '18px 0 22px', scrollMarginTop: 70 }}>
           <p style={{ margin: 0, fontSize: 13, fontWeight: 700, letterSpacing: '.08em', color: palette.accent }}>LE CABINET DE DR LÔ</p>
           <p style={{ margin: '4px 0 10px', fontSize: 15, lineHeight: 1.45, color: DC.soft }}>Une séance en vidéo, puis un exercice pour toi.</p>
           <div style={{ display: 'flex', gap: 10, overflowX: 'auto', scrollSnapType: 'x mandatory', scrollbarWidth: 'none', padding: '0 0 2px' }}>
@@ -119,6 +131,7 @@ const CasDuSoirListePage: React.FC = () => {
           </div>
         </section>
       )}
+      <section id="cas" aria-label="Les cas du soir" style={{ scrollMarginTop: 70 }}>
       <p style={{ margin: cabinet.length > 0 ? '0 0 2px' : '14px 0 2px', fontSize: 13, fontWeight: 700, letterSpacing: '.08em', color: palette.accent }}>LES CAS DU SOIR</p>
       <p style={{ margin: '2px 0 12px', fontSize: 15, lineHeight: 1.5, color: DC.soft }}>Une histoire en plusieurs épisodes, un par soir. À la fin de chacun, tu votes : qu'aurais-tu fait ?</p>
       <div ref={barre} role="tablist" aria-label="Choisir une catégorie" onKeyDown={touche} style={{ display: 'flex', gap: 8, overflowX: 'auto', padding: '2px 0 12px', scrollbarWidth: 'none' }}>
@@ -154,6 +167,15 @@ const CasDuSoirListePage: React.FC = () => {
       </div>
       )}
       </div>
+      </section>
+      {/* Les chaînes de Dr Lô : visibles, avec le titre de leurs épisodes, mais fermées pour l'instant (rien à ouvrir ni à acheter) */}
+      {chaines.length > 0 && (
+        <section id="chaines" aria-label="Les chaînes de Dr Lô" style={{ margin: '26px 0 0', scrollMarginTop: 70 }}>
+          <p style={{ margin: 0, fontSize: 13, fontWeight: 700, letterSpacing: '.08em', color: palette.accent }}>LES CHAÎNES DE DR LÔ · BIENTÔT</p>
+          <p style={{ margin: '4px 0 12px', fontSize: 15, lineHeight: 1.5, color: DC.soft }}>Des épisodes à écouter, sur un thème, à ton rythme. Elles ouvrent bientôt : voici déjà ce qui t'attend.</p>
+          <ChainesBientot items={chaines} accent={palette.accent} />
+        </section>
+      )}
       <PiedCas avertissement={hs[0]?.avertissement} />
     </DrLoShell>
   );

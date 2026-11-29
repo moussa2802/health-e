@@ -144,6 +144,13 @@ export async function getPublicChannel(id: string): Promise<PublicChannel | null
   if (!res.ok) throw new Error('Impossible de charger cette chaîne pour le moment.');
   return res.json();
 }
+/** La vitrine des chaînes (rubrique Le cas du soir) : les titres des épisodes seulement, rien à ouvrir. */
+export interface ChaineVitrine { id: string; name: string; description: string; imageUrl: string | null; episodes: { n: number; title: string; at: number; hasAudio: boolean; audioSec: number }[] }
+export async function getChainesVitrine(): Promise<ChaineVitrine[]> {
+  const res = await fetch('/.netlify/functions/channel-share?list=1');
+  if (!res.ok) throw new Error('Chaînes indisponibles');
+  return ((await res.json()) as { items?: ChaineVitrine[] }).items ?? [];
+}
 /** Adresse à envoyer : elle ouvre la carte de la chaîne (et un bel aperçu dans WhatsApp). */
 export const channelInviteUrl = (id: string) => `${window.location.origin}/c/${id}`;
 
