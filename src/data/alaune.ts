@@ -5,6 +5,11 @@
  */
 export const SORTIES_SEANCES: Record<string, string> = {
   'mon-mari-ne-m-aime-pas': '2026-11-28',
+  // Séances 2 à 5 mises en ligne ensemble (demande du 30/11) : à recaler sur le jour réel du push
+  'les-coachs-m-ont-ouvert-les-yeux': '2026-11-30',
+  'je-ne-veux-pas-finir-comme-ma-mere': '2026-11-30',
+  'je-ne-lui-demande-jamais-rien': '2026-11-30',
+  'il-est-venu-avec-moi': '2026-11-30',
 };
 
 export type Une =

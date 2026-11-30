@@ -186,7 +186,21 @@ export interface SeanceVideo {
   /** L'exercice qui suit la vidéo */
   exercice: { lien: string; titre: string; bouton: string };
   publique: boolean;
+  /**
+   * Vidéo privée (séances 2 et suivantes) : pas de fichier public, le serveur (fonction « seance ») donne un lien signé
+   * seulement si la séance est ouverte pour cette personne. `video` est alors le chemin dans Firebase Storage.
+   */
+  prive?: boolean;
+  /** Prix en étincelles pour la voir avant que son délai soit passé (voir ATTENTE_SEANCE_JOURS). */
+  prix?: number;
 }
+
+/**
+ * Le rythme des séances (décision de Papa Moussa, 28/11/2026, comme les cas du soir) : la séance 1 est libre ; la séance n
+ * s'ouvre gratuitement pour une personne ATTENTE_SEANCE_JOURS jours après qu'elle a regardé la séance n-1. Avant, elle se
+ * débloque contre des étincelles. Le serveur (netlify/functions/_seances.js) applique la même règle : c'est lui qui décide.
+ */
+export const ATTENTE_SEANCE_JOURS = 2;
 
 export const SEANCES_VIDEO: SeanceVideo[] = [{
   id: 'mon-mari-ne-m-aime-pas',
@@ -199,6 +213,59 @@ export const SEANCES_VIDEO: SeanceVideo[] = [{
   affiche: '/images/seances/e01-affiche.webp',
   exercice: { lien: '/exercice/langue-amour', titre: 'Quelle est ta langue de l\'amour ?', bouton: 'Fais l\'exercice (1 min)' },
   publique: true,
+}, {
+  id: 'les-coachs-m-ont-ouvert-les-yeux',
+  n: 2,
+  titre: 'Les coachs m\'ont ouvert les yeux',
+  accroche: 'Aïssatou a trouvé les règles de l\'amour sur son téléphone. Et si c\'étaient les yeux des autres ?',
+  categorie: 'mentale',
+  minutes: 3,
+  video: 'seances/e02-les-coachs-m-ont-ouvert-les-yeux.mp4',
+  affiche: '/images/seances/e02-affiche.webp',
+  exercice: { lien: '/exercice/vie-ou-ecran', titre: 'Ta vie ou ton écran ?', bouton: 'Fais l\'exercice (1 min)' },
+  // Les 5 séances d'Aïssatou mises en ligne ensemble (demande du 30/11) ; prix progressif 10-15-20-25 (choisi le 30/11)
+  publique: true,
+  prive: true,
+  prix: 10,
+}, {
+  id: 'je-ne-veux-pas-finir-comme-ma-mere',
+  n: 3,
+  titre: 'Je ne veux pas finir comme ma mère',
+  accroche: 'Quand son mari rentre tard, Aïssatou voit son père. Et si c\'était sa peur qui parlait ?',
+  categorie: 'mentale',
+  minutes: 3,
+  video: 'seances/e03-je-ne-veux-pas-finir-comme-ma-mere.mp4',
+  affiche: '/images/seances/e03-affiche.webp',
+  exercice: { lien: '/exercice/ce-que-je-choisis', titre: 'Ce que j\'ai vu, ce que je choisis', bouton: 'Fais l\'exercice (1 min)' },
+  publique: true,
+  prive: true,
+  prix: 15,
+}, {
+  id: 'je-ne-lui-demande-jamais-rien',
+  n: 4,
+  titre: 'Je ne lui demande jamais rien',
+  accroche: 'Aïssatou attend que son mari devine. Et s\'il suffisait de demander ?',
+  categorie: 'mentale',
+  minutes: 3,
+  video: 'seances/e04-je-ne-lui-demande-jamais-rien.mp4',
+  affiche: '/images/seances/e04-affiche.webp',
+  exercice: { lien: '/exercice/demande', titre: 'De la devinette à la demande', bouton: 'Fais l\'exercice (1 min)' },
+  publique: true,
+  prive: true,
+  prix: 20,
+}, {
+  id: 'il-est-venu-avec-moi',
+  n: 5,
+  titre: 'Il est venu avec moi',
+  accroche: 'Ce soir, Aïssatou n\'est pas venue seule. Fin de la saison 1.',
+  categorie: 'mentale',
+  minutes: 3,
+  video: 'seances/e05-il-est-venu-avec-moi.mp4',
+  affiche: '/images/seances/e05-affiche.webp',
+  exercice: { lien: '/exercice/nos-deux-langues', titre: 'Nos deux langues', bouton: 'Faites l\'exercice à deux (2 min)' },
+  publique: true,
+  prive: true,
+  prix: 25,
 }];
 
 export const seanceVideoById = (id: string) => SEANCES_VIDEO.find(s => s.id === id || String(s.n) === id) || null;

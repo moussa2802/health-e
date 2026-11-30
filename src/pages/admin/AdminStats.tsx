@@ -47,7 +47,7 @@ const PAGE_LABEL: Record<string, string> = {
   humeur: 'Humeur', bilan: 'Point de la semaine', outils: 'Outils', cas: 'Le cas du soir', autre: 'Autres pages',
 };
 const SOURCE_LABEL: Record<string, string> = { tiktok: 'TikTok', instagram: 'Instagram', facebook: 'Facebook', whatsapp: 'WhatsApp', youtube: 'YouTube' };
-const KORIS_LABEL: Record<string, string> = { chat: 'Messages au compagnon', test: 'Tests', analysis: 'Analyses', compatibility: 'Compatibilité', daily_gift: 'Cadeau du jour', referral: 'Parrainage', welcome: 'Bienvenue', penc: 'Pénc mi', practice: 'Pratiques (audios, techniques, carnets)', channel: 'Chaînes', cas_du_soir: 'Le cas du soir' };
+const KORIS_LABEL: Record<string, string> = { chat: 'Messages au compagnon', test: 'Tests', analysis: 'Analyses', compatibility: 'Compatibilité', daily_gift: 'Cadeau du jour', referral: 'Parrainage', welcome: 'Bienvenue', penc: 'Pénc mi', practice: 'Pratiques (audios, techniques, carnets)', channel: 'Chaînes', cas_du_soir: 'Le cas du soir', seance: 'Séances du cabinet' };
 
 const fmtDay = (d: string) => { const [, m, j] = d.split('-'); return `${Number(j)}/${Number(m)}`; };
 const pct = (x: number | null) => (x === null || x === undefined ? '—' : `${Math.round(x * 100)} %`);

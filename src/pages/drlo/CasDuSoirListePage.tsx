@@ -181,7 +181,7 @@ const CasDuSoirListePage: React.FC = () => {
               </Link>
             ))}
             <p style={{ margin: 0, padding: '14px 12px', borderRadius: 16, border: `1px dashed ${DC.line}`, textAlign: 'center', fontSize: 14, color: DC.muted }}>
-              <span style={{ fontFamily: 'Fraunces, serif', fontSize: 16, color: DC.soft }}>Séance {cabinet[0].n + 1}</span> · bientôt
+              <span style={{ fontFamily: 'Fraunces, serif', fontSize: 16, color: DC.soft }}>{cabinet[0].n >= 5 ? 'Saison 2' : `Séance ${cabinet[0].n + 1}`}</span> · bientôt
             </p>
           </div>
         </>

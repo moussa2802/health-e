@@ -25,5 +25,5 @@ test('la langue la plus choisie gagne ; à égalité, deux langues selon les sit
 test('la séance vidéo 1 répond à son nom, à /s/1, et mène à son exercice', () => {
   assert.equal(seanceVideoById('1')?.id, 'mon-mari-ne-m-aime-pas');
   assert.equal(seanceVideoDeLExercice('/exercice/langue-amour')?.n, 1);
-  for (const s of SEANCES_VIDEO) assert.ok(s.video.startsWith('/videos/') && s.affiche.startsWith('/images/'));
+  for (const s of SEANCES_VIDEO) assert.ok((s.prive ? s.video.startsWith('seances/') : s.video.startsWith('/videos/')) && s.affiche.startsWith('/images/'), s.id);
 });
