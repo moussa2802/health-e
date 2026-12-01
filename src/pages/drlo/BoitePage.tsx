@@ -177,7 +177,7 @@ const BoitePage: React.FC = () => {
     document.addEventListener('keydown', onKey);
     return () => { document.body.style.overflow = avant; window.clearTimeout(t); document.removeEventListener('keydown', onKey); };
   }, [ecrire]);
-  const AMORCES = ['Pourquoi j’ai peur d’être quittée ?', 'Je ne ressens pas de plaisir…', 'Comment dire non sans blesser ?', 'Je me sens seul(e), même entouré(e)…'];
+  const AMORCES = ['Pourquoi j’ai peur d’être quittée ?', 'Je ne ressens pas de plaisir…', 'Comment dire non sans blesser ?', 'Je me sens seule, même entourée…'];
 
   const carte = (a: BoxAnswer) => {
     const isOpen = !!open[a.id];

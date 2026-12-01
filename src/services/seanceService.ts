@@ -5,8 +5,8 @@
 import { auth } from '../utils/firebase';
 
 export interface SeanceEtat {
-  id: string; libre: boolean; raison: 'premiere' | 'proprio' | 'debloquee' | 'delai_passe' | 'attendre' | 'precedente_a_voir';
-  ouvreA: number | null; prix: number; connecte: boolean; videoUrl: string | null; proprio?: boolean; apercu?: boolean;
+  id: string; libre: boolean; raison: 'premiere' | 'proprio' | 'debloquee' | 'delai_passe' | 'attendre' | 'precedente_a_voir' | 'sortie' | 'cachee';
+  ouvreA: number | null; prix: number; connecte: boolean; videoUrl: string | null; proprio?: boolean; apercu?: boolean; sortie?: string;
 }
 
 export class SeanceError extends Error {
@@ -31,7 +31,7 @@ async function call<T>(body: Record<string, unknown>): Promise<T> {
 }
 
 export const getSeanceEtat = (id: string) => call<SeanceEtat>({ action: 'etat', id });
-export type SeanceListeItem = Omit<SeanceEtat, 'connecte' | 'videoUrl' | 'proprio' | 'apercu'> & { n: number; vue: boolean };
+export type SeanceListeItem = Omit<SeanceEtat, 'connecte' | 'videoUrl' | 'proprio' | 'apercu'> & { n: number; vue: boolean; sortie?: string };
 /** L'état de toutes les séances pour la personne (vue, ouverte, date, prix), sans lien vidéo : la page du cabinet. */
 export const getSeancesListe = () => call<{ seances: SeanceListeItem[]; connecte: boolean; proprio?: boolean; apercu?: boolean }>({ action: 'liste' });
 /** Silencieux : ne gêne jamais la lecture. */

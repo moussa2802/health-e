@@ -6,12 +6,16 @@
  * Masquée tant que le serveur ne la dit pas visible (aujourd'hui : le propriétaire seulement). Aucun appel à l'IA.
  */
 import React, { useEffect, useRef, useState } from 'react';
+import { ChevronRight } from 'lucide-react';
 import { Link, Navigate } from 'react-router-dom';
 import DrLoShell, { DC, usePalette } from '../../components/accueil/DrLoShell';
 import { Maj, PiedCas } from '../../components/casdusoir/CdsParts';
 import { IMAGES } from '../../config/images';
 import { getListe, quandLabel, setHistoire } from '../../services/casDuSoirService';
-import { SEANCES, SEANCES_PUBLIC, SEANCES_VIDEO } from '../../data/seances';
+import { SEANCES_VIDEO } from '../../data/seances';
+import { choisirUne } from '../../data/alaune';
+import { getReglages, VIDES, type Reglages } from '../../services/reglagesService';
+import ReglagesRubrique from '../../components/casdusoir/ReglagesRubrique';
 import ChainesBientot, { useChainesVitrine } from '../../components/casdusoir/ChainesBientot';
 import CabinetSaison from '../../components/casdusoir/CabinetSaison';
 
@@ -77,6 +81,7 @@ const CasDuSoirListePage: React.FC = () => {
   const vitrine = useChainesVitrine();
   const [partieVoulue, setPartieVoulue] = useState<string | null>(lirePartie);
   const [liste, setListe] = useState<Liste | null>(null);
+  const [reglages, setReglages] = useState<Reglages>(VIDES);
   const [onglet, setOnglet] = useState<Onglet>(lireOnglet);
   const barre = useRef<HTMLDivElement | null>(null);
   const choisir = (o: Onglet) => { setOnglet(o); try { sessionStorage.setItem(ONGLET_KEY, o); } catch { /* pas grave */ } };
@@ -86,7 +91,10 @@ const CasDuSoirListePage: React.FC = () => {
     const i = ONGLETS.findIndex(o => o.id === onglet); const n = ONGLETS[(i + (e.key === 'ArrowRight' ? 1 : ONGLETS.length - 1)) % ONGLETS.length];
     choisir(n.id); window.setTimeout(() => barre.current?.querySelector<HTMLElement>(`[data-onglet="${n.id}"]`)?.focus(), 0); e.preventDefault();
   };
-  const charger = () => getListe().then(setListe).catch(() => setListe({ visible: false }));
+  const charger = () => Promise.all([
+    getListe().then(setListe).catch(() => setListe({ visible: false })),
+    getReglages().then(setReglages).catch(() => setReglages(VIDES)),
+  ]);
   useEffect(() => { setHistoire(null); void charger(); }, []);
 
   if (!liste) return <DrLoShell narrow backDirect back={{ to: '/', label: 'Retour à l\'accueil' }} palette={palette}><p style={{ marginTop: 60, textAlign: 'center', color: DC.muted }}>Un instant…</p></DrLoShell>;
@@ -95,7 +103,18 @@ const CasDuSoirListePage: React.FC = () => {
   const nb = (o: Onglet) => (o === 'tous' ? hs.length : hs.filter(h => rayonsDe(h).includes(o)).length);
   const affiches = hs.filter(h => onglet === 'tous' || rayonsDe(h).includes(onglet));
   const chaines = vitrine;
-  const cabinet = SEANCES_VIDEO.filter(x => x.publique || liste.proprio).sort((a, b) => b.n - a.n);
+  // Visibilité d'une séance : le réglage (sans déploiement), sinon le code ; le propriétaire voit tout
+  const cabinet = SEANCES_VIDEO.filter(x => (reglages.seances[x.id]?.publique ?? x.publique) || liste.proprio).sort((a, b) => b.n - a.n);
+  // À la une : celle choisie par Dr Lô (réglage), sinon la dernière sortie (séance, cas ou chaîne)
+  const sorties = Object.fromEntries(Object.entries(reglages.seances).map(([id, r]) => [id, r.sortie]));
+  const une = choisirUne({ seances: cabinet, cas: hs, chaines, sorties, force: reglages.une });
+  const uneVue = (() => {
+    if (!une) return null;
+    if (une.kind === 'seance') { const x = cabinet.find(y => y.id === une.id)!; return { image: x.affiche, kicker: `LE CABINET · SÉANCE ${x.n}`, titre: x.titre, texte: x.accroche, to: `/cas-du-soir/seance/${x.id}`, partie: 'cabinet' as Partie }; }
+    if (une.kind === 'cas') { const h = hs.find(y => y.id === une.id)!; return { image: h.image || IMAGES.casDuSoir, kicker: `LE CAS DU SOIR · ${statutLabel(h.statut, h.parus, h.total, h.ouverture).toUpperCase()}${h.adultes ? ' · 18+' : ''}`, titre: h.titre, texte: h.accroche, to: `/cas-du-soir/${h.id}`, partie: 'cas' as Partie }; }
+    const c = chaines.find(y => y.id === une.id)!;
+    return { image: c.imageUrl, kicker: 'LES CHAÎNES · BIENTÔT', titre: c.name, texte: c.description, to: null, partie: 'chaines' as Partie };
+  })();
   const parties: { id: Partie; label: string; sous: string }[] = [
     ...(cabinet.length ? [{ id: 'cabinet' as Partie, label: 'Le cabinet', sous: `${cabinet.length} séance${cabinet.length > 1 ? 's' : ''}` }] : []),
     { id: 'cas', label: 'Cas du soir', sous: `${hs.length} histoire${hs.length > 1 ? 's' : ''}` },
@@ -109,12 +128,37 @@ const CasDuSoirListePage: React.FC = () => {
     const k = parties.findIndex(x => x.id === partie); const n = parties[(k + (e.key === 'ArrowRight' ? 1 : parties.length - 1)) % parties.length];
     choisirP(n.id); window.setTimeout(() => document.querySelector<HTMLElement>(`[data-partie="${n.id}"]`)?.focus(), 0); e.preventDefault();
   };
-  const seances = SEANCES.filter(x => onglet === 'tous' || x.categorie === onglet);
   const chip = (actif: boolean): React.CSSProperties => ({ minHeight: 44, padding: '0 16px', borderRadius: 999, cursor: 'pointer', fontSize: 14, fontWeight: 700, whiteSpace: 'nowrap', fontFamily: 'inherit', border: `1px solid ${actif ? palette.accent : DC.line}`, background: actif ? palette.accent : 'transparent', color: actif ? '#1C1612' : DC.text });
 
   return (
     <DrLoShell narrow backDirect back={{ to: '/', label: 'Retour à l\'accueil' }} palette={palette}>
       <h1 style={{ margin: '18px 0 0', fontFamily: 'Fraunces, serif', fontSize: 30, lineHeight: 1.15, color: DC.title }}>{cabinet.length > 0 ? 'Le cas du soir et le cabinet' : 'Le cas du soir'}</h1>
+      {/* À LA UNE (30/11) : au-dessus des onglets, la dernière sortie ou celle choisie par Dr Lô (réglage sans déploiement) */}
+      {uneVue && (() => {
+        const style: React.CSSProperties = { position: 'relative', display: 'block', width: '100%', height: 230, margin: '14px 0 0', padding: 0, borderRadius: 20, overflow: 'hidden', border: `1.5px solid ${palette.accent}`, background: '#000', textDecoration: 'none', color: DC.title, cursor: 'pointer', fontFamily: 'inherit', textAlign: 'left' };
+        const contenu = (
+          <>
+            {uneVue.image && <img src={uneVue.image} alt="" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', objectPosition: '50% 25%' }} />}
+            <span aria-hidden="true" style={{ position: 'absolute', inset: 0, background: 'linear-gradient(to bottom, rgba(10,6,3,.05) 30%, rgba(10,6,3,.9))' }} />
+            <span style={{ position: 'absolute', top: 12, left: 12, padding: '4px 10px', borderRadius: 999, background: palette.accent, color: '#1C1612', fontSize: 13, fontWeight: 800, letterSpacing: '.04em' }}>À LA UNE</span>
+            <span style={{ position: 'absolute', left: 14, right: 14, bottom: 14, display: 'flex', flexDirection: 'column' }}>
+              <span style={{ fontSize: 13, fontWeight: 800, letterSpacing: '.05em', color: palette.accent }}>{uneVue.kicker}</span>
+              <span style={{ marginTop: 3, fontFamily: 'Fraunces, serif', fontSize: 25, lineHeight: 1.12, fontWeight: 600 }}>{uneVue.titre}</span>
+              {uneVue.texte && <span style={{ marginTop: 4, fontSize: 14, lineHeight: 1.4, color: DC.text, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{uneVue.texte}</span>}
+              <span style={{ marginTop: 6, display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 14, fontWeight: 700 }}>{uneVue.to ? (uneVue.partie === 'cabinet' ? 'Regarder' : 'Lire') : 'Voir'} <ChevronRight size={16} aria-hidden="true" /></span>
+            </span>
+          </>
+        );
+        return uneVue.to
+          ? <Link to={uneVue.to} className="drl-btn" aria-label={`À la une : ${uneVue.titre}`} style={style}>{contenu}</Link>
+          : <button type="button" onClick={() => choisirP('chaines')} className="drl-btn" aria-label={`À la une : ${uneVue.titre}, bientôt`} style={style}>{contenu}</button>;
+      })()}
+      {liste.proprio && (
+        <div style={{ marginTop: 12 }}>
+          <ReglagesRubrique reglages={reglages} accent={palette.accent} onSaved={() => { void charger(); }}
+            seances={[...SEANCES_VIDEO].sort((a, b) => a.n - b.n)} cas={hs.map(h => ({ id: h.id, titre: h.titre, cache: h.cache, depart: h.depart, heure: h.heure }))} chaines={chaines.map(c => ({ id: c.id, name: c.name }))} />
+        </div>
+      )}
       {/* Trois rendez-vous, trois onglets (29/11) : chacun n'affiche que sa partie, plus de long défilement */}
       {parties.length > 1 && (
         <div role="tablist" aria-label="Choisir une partie" onKeyDown={toucheP}
@@ -148,24 +192,6 @@ const CasDuSoirListePage: React.FC = () => {
             ))}
           </div>
           <div role="tabpanel" id="cas-panneau" aria-labelledby={`onglet-${onglet}`}>
-          {/* Les séances audio de Dr Lô : masquées au public tant qu'il ne les a pas validées */}
-          {(SEANCES_PUBLIC || liste.proprio) && seances.length > 0 && (
-            <section aria-label="Les séances de Dr Lô" style={{ margin: '0 0 16px' }}>
-              <p style={{ margin: '0 0 8px', fontSize: 12, fontWeight: 700, letterSpacing: '.08em', color: palette.accent }}>LES SÉANCES DE DR LÔ{!SEANCES_PUBLIC && ' · visible par toi seulement'}</p>
-              <div style={{ display: 'flex', gap: 10, overflowX: 'auto', scrollbarWidth: 'none', paddingBottom: 2 }}>
-                {seances.map(x => (
-                  <Link key={x.id} to={`/cas-du-soir/seance/${x.id}`} className="drl-btn" aria-label={`Séance ${x.n} : ${x.titre}`}
-                    style={{ flex: '0 0 auto', width: 'min(78%, 300px)', display: 'flex', gap: 12, alignItems: 'center', padding: 10, borderRadius: 16, border: `1px solid ${DC.line}`, background: DC.glass, textDecoration: 'none', color: DC.title }}>
-                    <img src="/images/cas-du-soir/drlo-avatar.webp" alt="" style={{ width: 56, height: 56, borderRadius: 14, objectFit: 'cover', flex: 'none' }} />
-                    <span style={{ minWidth: 0 }}>
-                      <span style={{ display: 'block', fontSize: 10.5, fontWeight: 700, letterSpacing: '.04em', color: DC.soft }}>SÉANCE {x.n} · {x.minutes} MIN · GRATUITE</span>
-                      <span style={{ display: 'block', marginTop: 2, fontFamily: 'Fraunces, serif', fontSize: 16, lineHeight: 1.2, fontWeight: 600 }}>{x.titre}</span>
-                    </span>
-                  </Link>
-                ))}
-              </div>
-            </section>
-          )}
           {affiches.length === 0 ? (
             <p style={{ margin: '16px 0 0', fontSize: 15, lineHeight: 1.5, color: DC.soft }}>Pas encore de cas dans cette catégorie.</p>
           ) : (

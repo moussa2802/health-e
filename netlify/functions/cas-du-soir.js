@@ -40,6 +40,7 @@ const crypto = require('crypto');
 const { admin, db, verifyAuth } = require('./_firebase');
 const R = require('./_roles');
 const K = require('./_casDuSoir');
+const G = require('./_reglages');
 const { totemOf, moderate, REASON_TEXT } = require('./_drloComments');
 const CP = require('./_compteurs');
 const OB = require('./_openBox');
@@ -167,6 +168,8 @@ exports.handler = async (event) => {
     const user = await verifyAuth(event);
     const uid = user ? user.uid : null;
     const owner = uid ? (await R.roleOf(uid)).owner : false;
+    // Réglages sans déploiement (_reglages.js) : date d'ouverture et visibilité de chaque cas, appliquées sur la liste du code
+    G.appliquerCas(K.HISTOIRES, await G.lire());
     if (!K.CAS_DU_SOIR_PUBLIC && !owner) return action === 'etat' || action === 'liste' ? reply(200, { visible: false }) : reply(404, { error: 'Introuvable' });
 
     // Aperçu du propriétaire : il choisit le jour à simuler (1 au nombre d'épisodes du cas)
@@ -214,7 +217,7 @@ exports.handler = async (event) => {
         const p = K.parusPour(x, { debut: ac.debut, now: realNow, apercu: ap, jour, anticipe: ac.anticipe });
         const prochain = K.prochaineOuverture(x, { parus: p, debut: ac.debut, now: realNow, apercu: ap, jour });
         const st = await statsDe(x.id);
-        return { ...K.vueHistoire(x, { parus: p, debloques: ac.episodes, connecte: !!uid, prochain, anticipe: ac.anticipe, now: realNow }), statut: K.statut(x, p, ac.anticipe), stats: statsPubliques(st), ...(owner ? { chiffres: st } : {}) };
+        return { ...K.vueHistoire(x, { parus: p, debloques: ac.episodes, connecte: !!uid, prochain, anticipe: ac.anticipe, now: realNow }), statut: K.statut(x, p, ac.anticipe), stats: statsPubliques(st), ...(owner ? { chiffres: st, cache: x.cache === true, depart: x.depart, heure: x.heure || '20:00' } : {}) };
       }));
       return reply(200, { visible: true, histoires, proprio: owner });
     }

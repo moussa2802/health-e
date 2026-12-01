@@ -1,7 +1,7 @@
 /**
  * ExerciceDeuxLanguesPage — /exercice/nos-deux-langues : l'exercice à deux de la séance vidéo 5 (« Il est venu avec moi »).
  * Sur un seul téléphone : la première personne répond aux 4 questions, puis passe le téléphone ; la seconde répond sans voir.
- * Seul·e : on répond pour soi, puis on devine pour l'autre (la carte le rappelle). La carte : une parmi 3 selon ce que chacun
+ * Pour une personne seule : on répond pour soi, puis on devine pour l'autre (la carte le rappelle). La carte : une parmi 3 selon ce que chacun
  * donne et ce dont l'autre a besoin, la langue de chacun, la demande prête à dire de chacun, et votre soir à deux.
  * Aucune question sur la peur ou la violence (l'autre peut voir l'écran) : l'avertissement est montré à tous, dès l'entrée.
  * Ouvert comme sa séance (SeanceVerrou). Rien n'est envoyé à l'autre ; seule la carte peut aller dans le carnet. Aucun appel à l'IA.
@@ -75,7 +75,7 @@ const ExerciceDeuxLanguesPage: React.FC = () => {
   </p>;
   const haut = () => window.scrollTo({ top: 0 });
 
-  // L'entrée : à deux ou seul·e, les prénoms (facultatifs), l'avertissement
+  // L'entrée : à deux ou pour soi, les prénoms (facultatifs), l'avertissement
   if (etape.quoi === 'entree') return (
     <DrLoShell narrow backDirect back={retour} palette={palette}>
       {kicker}{titre}
@@ -85,7 +85,7 @@ const ExerciceDeuxLanguesPage: React.FC = () => {
         {(['deux', 'seul'] as Mode[]).map(m => (
           <button key={m} type="button" role="radio" aria-checked={mode === m} onClick={() => setMode(m)} className="drl-btn"
             style={{ flex: 1, minHeight: 48, borderRadius: 999, border: `1px solid ${mode === m ? palette.accent : DC.line}`, background: mode === m ? 'rgba(232,185,106,.12)' : 'transparent', color: DC.text, fontSize: 15, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>
-            {m === 'deux' ? 'On est deux' : 'Je suis seul·e'}
+            {m === 'deux' ? 'On est deux' : 'Juste moi'}
           </button>
         ))}
       </div>
@@ -166,7 +166,7 @@ const ExerciceDeuxLanguesPage: React.FC = () => {
   const soir = soirCommun(ra, rb);
   const personnes = [{ k: 'a' as const, nom: nomA, r: ra }, { k: 'b' as const, nom: nomB, r: rb }];
   const besoin = (r: Reponses2) => (r.aime ? CARTES_LANGUE[r.aime].nom.toLowerCase() : '—');
-  const texteCarnet = () => `Exercice « ${seance.exercice.titre} » : ${C.nom}.\n${C.texte}\n${personnes.map(p => `${p.nom} se sent aimé·e par ${besoin(p.r)}. ${demandeDe(p.r) ?? ''}`).join('\n')}\n${soir ? `Notre soir à deux : le ${soir}.` : 'Notre soir à deux : à choisir ensemble.'}${mode === 'seul' ? `\n${SEUL_2}` : ''}`;
+  const texteCarnet = () => `Exercice « ${seance.exercice.titre} » : ${C.nom}.\n${C.texte}\n${personnes.map(p => `${p.nom} sent l'amour surtout par ${besoin(p.r)}. ${demandeDe(p.r) ?? ''}`).join('\n')}\n${soir ? `Notre soir à deux : le ${soir}.` : 'Notre soir à deux : à choisir ensemble.'}${mode === 'seul' ? `\n${SEUL_2}` : ''}`;
   const garder = async () => {
     if (garde === 'envoi' || garde === 'ok') return;
     setGarde('envoi');
@@ -193,7 +193,7 @@ const ExerciceDeuxLanguesPage: React.FC = () => {
         <p style={{ margin: '12px 0 0', fontSize: 15.5, lineHeight: 1.55 }}>{C.texte}</p>
         {personnes.map(p => (
           <p key={p.k} style={{ margin: '12px 0 0', fontSize: 15, lineHeight: 1.5 }}>
-            <strong style={{ color: '#E8B96A' }}>{p.nom}</strong> se sent aimé·e par {besoin(p.r)}{p.r.donne ? `, et montre son amour par ${CARTES_LANGUE[p.r.donne].nom.toLowerCase()}` : ''}.
+            <strong style={{ color: '#E8B96A' }}>{p.nom}</strong> sent l'amour surtout par {besoin(p.r)}{p.r.donne ? `, et montre son amour par ${CARTES_LANGUE[p.r.donne].nom.toLowerCase()}` : ''}.
           </p>
         ))}
         <p style={{ margin: '12px 0 0', fontSize: 15, lineHeight: 1.5 }}><strong style={{ color: '#E8B96A' }}>Votre soir à deux :</strong> {soir ? `le ${soir}.` : 'choisissez-en un ensemble.'}</p>

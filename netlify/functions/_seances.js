@@ -26,12 +26,17 @@ const precedente = (s) => SEANCES.find((x) => x.n === s.n - 1) || null;
  *   acces : { vus: { [id]: ms de la première lecture }, debloques: [id] }
  * → { libre, raison, ouvreA (ms ou null), prix }
  *   raison : 'premiere' | 'proprio' | 'debloquee' | 'delai_passe' | 'attendre' (vu la précédente, délai en cours)
- *            | 'precedente_a_voir' (la précédente n'a pas encore été regardée)
+ *            | 'precedente_a_voir' (la précédente n'a pas encore été regardée) | 'sortie' (sa vidéo est sortie : ouverte pour tous)
+ *            | 'cachee' (cachée par un réglage)
  */
-function etat(s, { acces = {}, now = Date.now(), owner = false } = {}) {
-  const prix = s.prix || 0;
+function etat(s, { acces = {}, now = Date.now(), owner = false, reglage = {} } = {}) {
+  // Réglages sans déploiement (_reglages.js) : prix, séance cachée, date de sortie (ouverte pour tous ce soir-là, 21 h Dakar)
+  const prix = Number.isInteger(reglage.prix) ? reglage.prix : (s.prix || 0);
+  if (owner) return { libre: true, raison: s.n <= 1 ? 'premiere' : 'proprio', ouvreA: null, prix: s.n <= 1 ? 0 : prix };
+  if (reglage.publique === false) return { libre: false, raison: 'cachee', ouvreA: null, prix };
   if (s.n <= 1) return { libre: true, raison: 'premiere', ouvreA: null, prix: 0 };
-  if (owner) return { libre: true, raison: 'proprio', ouvreA: null, prix };
+  const sortie = reglage.sortie ? Date.parse(`${reglage.sortie}T21:00:00Z`) : NaN;
+  if (sortie <= now) return { libre: true, raison: 'sortie', ouvreA: null, prix };
   if ((acces.debloques || []).includes(s.id)) return { libre: true, raison: 'debloquee', ouvreA: null, prix };
   const p = precedente(s);
   const vu = p && acces.vus ? Number(acces.vus[p.id]) : NaN;

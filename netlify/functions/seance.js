@@ -16,6 +16,7 @@
 const { admin, db, verifyAuth } = require('./_firebase');
 const R = require('./_roles');
 const S = require('./_seances');
+const G = require('./_reglages');
 const { reserveKoris, commitKoris, releaseKoris } = require('./_koris');
 
 const BUCKET = process.env.FIREBASE_STORAGE_BUCKET || 'health-e-af2bf.firebasestorage.app';
@@ -61,21 +62,24 @@ exports.handler = async (event) => {
     const apercu = jour >= 1 && jour <= S.SEANCES.length;
     const acces = apercu ? S.accesApercu(jour, !!body.vueDuJour, now) : await accesDe(uid);
     const proprio = owner && !apercu; // en aperçu, le propriétaire est traité comme un visiteur
+    const reglages = await G.lire();
+    const opt = (x) => ({ acces, now, owner: proprio, reglage: G.seance(reglages, x.id) });
 
     if (action === 'liste') {
-      const seances = S.SEANCES.map((x) => ({ id: x.id, n: x.n, ...S.etat(x, { acces, now, owner: proprio }), vue: Number(acces.vus[x.id]) > 0 }));
+      const seances = S.SEANCES.map((x) => ({ id: x.id, n: x.n, ...S.etat(x, opt(x)), vue: Number(acces.vus[x.id]) > 0, ...(G.seance(reglages, x.id).sortie ? { sortie: G.seance(reglages, x.id).sortie } : {}) }));
       return reply(200, { seances, connecte: !!uid, proprio: owner, apercu });
     }
 
     if (action === 'etat') {
-      const e = S.etat(s, { acces, now, owner: proprio });
-      return reply(200, { id: s.id, ...e, connecte: !!uid, proprio: owner, apercu, videoUrl: e.libre ? await videoUrl(s.video) : null });
+      const e = S.etat(s, opt(s));
+      const sortie = G.seance(reglages, s.id).sortie;
+      return reply(200, { id: s.id, ...e, connecte: !!uid, proprio: owner, apercu, ...(sortie ? { sortie } : {}), videoUrl: e.libre ? await videoUrl(s.video) : null });
     }
 
     if (action === 'vu') {
       if (!uid) return reply(200, { ok: true, compte: false });
       if (apercu) return reply(200, { ok: true, apercu: true });
-      if (!S.etat(s, { acces, now, owner: proprio }).libre) return reply(403, { error: 'Cette séance n\'est pas encore ouverte pour toi.' });
+      if (!S.etat(s, opt(s)).libre) return reply(403, { error: 'Cette séance n\'est pas encore ouverte pour toi.' });
       if (Number(acces.vus[s.id]) > 0) return reply(200, { ok: true, deja: true });
       await ACCES().doc(uid).set({ vus: { [s.id]: now } }, { merge: true });
       return reply(200, { ok: true });
@@ -83,17 +87,17 @@ exports.handler = async (event) => {
 
     if (action === 'debloquer') {
       if (!uid) return reply(401, { error: 'Crée ton espace pour débloquer cette séance.', compte: true });
-      const e = S.etat(s, { acces, now, owner: proprio });
+      const e = S.etat(s, opt(s));
       if (e.libre) return reply(200, { ok: true, deja: true });
-      if (!(s.prix > 0)) return reply(409, { error: 'Cette séance ne se débloque pas.' });
-      if (apercu) return reply(409, { error: `Aperçu : rien n'est débité. Un visiteur paierait ici ${s.prix} étincelles.`, apercu: true });
-      const hold = await reserveKoris(uid, 'seance', s.prix, { seance: s.id, quoi: 'debloquer' });
-      if (hold.error) return reply(402, { error: 'Pas assez d\'étincelles', required: s.prix });
+      if (!(e.prix > 0) || e.raison === 'cachee') return reply(409, { error: 'Cette séance ne se débloque pas.' });
+      if (apercu) return reply(409, { error: `Aperçu : rien n'est débité. Un visiteur paierait ici ${e.prix} étincelles.`, apercu: true });
+      const hold = await reserveKoris(uid, 'seance', e.prix, { seance: s.id, quoi: 'debloquer' });
+      if (hold.error) return reply(402, { error: 'Pas assez d\'étincelles', required: e.prix });
       try {
         await ACCES().doc(uid).set({ debloques: admin.firestore.FieldValue.arrayUnion(s.id) }, { merge: true });
       } catch (er) { await releaseKoris(hold.holdId); throw er; }
       await commitKoris(hold.holdId);
-      return reply(200, { ok: true, paid: s.prix });
+      return reply(200, { ok: true, paid: e.prix });
     }
 
     return reply(400, { error: 'Action inconnue' });

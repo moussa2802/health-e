@@ -38,7 +38,7 @@ export const EXERCICE_MERE: ExerciceSimple = {
         { id: 'absent', texte: 'Que l\'autre ne soit jamais là.' },
         { id: 'silence', texte: 'Qu\'on ne se parle plus.' },
         { id: 'disputes', texte: 'Que tout finisse en disputes.' },
-        { id: 'trahison', texte: 'Être déçu·e, ou trahi·e.' },
+        { id: 'trahison', texte: 'La déception, ou la trahison.' },
         { id: 'aucune', texte: 'Aucune en particulier.' },
       ],
     },
@@ -69,7 +69,7 @@ export const EXERCICE_MERE: ExerciceSimple = {
       question: 'Ce que tu as vu chez toi enfant, aujourd\'hui…',
       options: [
         { id: 'parle', texte: 'J\'en parle facilement.' },
-        { id: 'seul', texte: 'J\'y pense souvent, seul·e.' },
+        { id: 'seul', texte: 'J\'y pense souvent, sans en parler.' },
         { id: 'mal', texte: 'Ça me fait encore mal.' },
         { id: 'grave', texte: 'Il y avait des choses graves : des coups, des menaces, de la peur.' },
       ],
@@ -79,7 +79,7 @@ export const EXERCICE_MERE: ExerciceSimple = {
   cartes: {
     blessure: {
       nom: 'Une blessure à écouter',
-      texte: 'Ce que tu as vécu enfant compte encore aujourd\'hui. Ce n\'est pas une faiblesse : c\'est une blessure qui mérite d\'être écoutée, pas d\'être portée seul·e.',
+      texte: 'Ce que tu as vécu enfant compte encore aujourd\'hui. Ce n\'est pas une faiblesse : c\'est une blessure qui mérite d\'être écoutée, pas d\'être portée sans aide.',
       conseil: 'Parles-en à quelqu\'un de confiance, à un professionnel, ou dans la boîte anonyme.',
     },
     sentinelle: {

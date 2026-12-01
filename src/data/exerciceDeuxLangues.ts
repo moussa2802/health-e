@@ -2,7 +2,7 @@
  * L'exercice à deux « Nos deux langues » (séance vidéo 5 du « Cabinet », « Il est venu avec moi », fin de la saison 1).
  * Proposé dans Claude outputs/seances/videos/E05_il_est_venu_avec_moi_decoupage.md (section 7), texte validé le 30/11/2026,
  * codé le 30/11. Sur UN seul téléphone : chacun répond à son tour aux 4 questions, sans voir les réponses de l'autre.
- * Seul·e : on répond pour soi, puis on devine pour l'autre (la carte le dit). Aucune question sur la peur ou la violence
+ * Pour une personne seule : on répond pour soi, puis on devine pour l'autre (la carte le dit). Aucune question sur la peur ou la violence
  * (l'autre pourrait voir la réponse) : l'avertissement est affiché à tous, avant de commencer et sur la carte.
  * Réutilise les 5 langues (séance 1) et les demandes prêtes (séance 4). Ni score, ni appel à l'IA.
  */
@@ -20,8 +20,8 @@ export interface Q2 { question: string; questionAutre: string; options: { id: st
 
 export const QUESTIONS_2: Record<Cle2, Q2> = {
   aime: {
-    question: 'Je me sens aimé·e surtout quand l\'autre…',
-    questionAutre: 'D\'après toi, l\'autre se sent aimé·e surtout quand tu…',
+    question: 'Je sens l\'amour de l\'autre surtout quand il ou elle…',
+    questionAutre: 'D\'après toi, l\'autre sent ton amour surtout quand tu…',
     options: [
       { id: 'presence', texte: 'est là, rien que pour moi.' },
       { id: 'mots', texte: 'me dit un mot gentil.' },
@@ -100,7 +100,7 @@ export const CARTES_2: Record<Carte2, { nom: string; texte: string }> = {
 
 export const LIEN_2 = '/exercice/nos-deux-langues';
 export const PHRASE_SEMAINE_2 = '« Un soir par semaine, rien que nous deux. »';
-export const AVERTISSEMENT_2 = 'Un exercice pour réfléchir à deux, pas un diagnostic. Il suppose que chacun se sent en sécurité avec l\'autre. Si ce n\'est pas le cas, ne le faites pas ensemble : parles-en à quelqu\'un, seul·e, ou dépose ta question, anonymement, dans la boîte.';
+export const AVERTISSEMENT_2 = 'Un exercice pour réfléchir à deux, pas un diagnostic. Il suppose que chacun se sent en sécurité avec l\'autre. Si ce n\'est pas le cas, ne le faites pas ensemble : parles-en à quelqu\'un, de ton côté, ou dépose ta question, anonymement, dans la boîte.';
 export const SEUL_2 = 'Ce sont tes suppositions : vérifie-les avec l\'autre.';
 
 export const estLangue = (x: unknown): x is Langue => (LANGUES as string[]).includes(x as string);

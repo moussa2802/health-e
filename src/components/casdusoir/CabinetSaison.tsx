@@ -41,7 +41,7 @@ export const ApercuCabinet: React.FC<{ accent: string; onChange: () => void; tot
           <button type="button" aria-pressed={!a.vue} onClick={() => choisir(a.jour, false)} style={b(!a.vue)}>Pas encore vue</button>
           <button type="button" aria-pressed={a.vue} onClick={() => choisir(a.jour, true)} style={b(a.vue)}>Déjà vue</button>
         </div>
-        <p style={{ margin: '8px 0 0', fontSize: 12.5, color: DC.muted }}>Rien n'est enregistré ni débité pendant l'aperçu.</p>
+        <p style={{ margin: '8px 0 0', fontSize: 13, color: DC.muted }}>Rien n'est enregistré ni débité pendant l'aperçu.</p>
       </>}
     </div>
   );
@@ -68,6 +68,9 @@ const CabinetSaison: React.FC<{ seances: SeanceVideo[]; accent: string }> = ({ s
     if (!e) return null;
     if (e.vue) return { t: 'Revoir · refaire l\'exercice' };
     if (e.libre) return { t: 'Ouverte pour toi', dore: true };
+    // Sortie réglée et encore à venir : ce soir-là, ouverte pour tout le monde (c'est la date la plus utile à montrer si elle vient avant)
+    const sortie = e.sortie ? Date.parse(`${e.sortie}T21:00:00Z`) : NaN;
+    if (sortie > Date.now() && !(e.raison === 'attendre' && e.ouvreA && e.ouvreA < sortie)) return { t: `S'ouvre ${quand(sortie)}${e.prix ? ` · ou ${etoiles(e.prix)}` : ''}`, lock: true };
     if (e.raison === 'attendre' && e.ouvreA) return { t: `S'ouvre ${quand(e.ouvreA)}${e.prix ? ` · ou ${etoiles(e.prix)}` : ''}`, lock: true };
     return { t: `Après la séance ${x.n - 1}${e.prix ? ` · ou ${etoiles(e.prix)}` : ''}`, lock: true };
   };
@@ -112,7 +115,7 @@ const CabinetSaison: React.FC<{ seances: SeanceVideo[]; accent: string }> = ({ s
               style={{ position: 'relative', display: 'flex', alignItems: 'center', gap: 12, padding: 10, borderRadius: 18, border: `${estProchaine ? 1.5 : 1}px solid ${estProchaine ? accent : DC.line}`, background: estProchaine ? `${accent}14` : DC.glass, textDecoration: 'none', color: DC.title }}>
               <img src={x.affiche} alt="" style={{ flex: '0 0 auto', width: 58, height: 78, objectFit: 'cover', borderRadius: 10, filter: ferme ? 'grayscale(.7) brightness(.55)' : undefined }} />
               <span style={{ flex: 1, minWidth: 0, paddingRight: e?.vue || estProchaine ? 56 : 0 }}>
-                <span style={{ display: 'block', fontSize: 12.5, fontWeight: 800, letterSpacing: '.05em', color: accent }}>SÉANCE {x.n}{x.n === liste.length ? ' · FIN DE SAISON' : ` · ${x.minutes} MIN`}{!x.publique && ' · VISIBLE PAR TOI SEULEMENT'}</span>
+                <span style={{ display: 'block', fontSize: 13, fontWeight: 800, letterSpacing: '.05em', color: accent }}>SÉANCE {x.n}{x.n === liste.length ? ' · FIN DE SAISON' : ` · ${x.minutes} MIN`}{!x.publique && ' · VISIBLE PAR TOI SEULEMENT'}</span>
                 <span style={{ display: 'block', marginTop: 2, fontFamily: 'Fraunces, serif', fontSize: 17, lineHeight: 1.2, fontWeight: 600 }}>{x.titre}</span>
                 {st && (
                   <span style={{ display: 'flex', alignItems: 'center', gap: 5, marginTop: 3, fontSize: 13, lineHeight: 1.35, color: st.dore ? accent : DC.soft, fontWeight: st.dore ? 700 : 500 }}>
@@ -120,8 +123,8 @@ const CabinetSaison: React.FC<{ seances: SeanceVideo[]; accent: string }> = ({ s
                   </span>
                 )}
               </span>
-              {e?.vue && <span style={{ position: 'absolute', top: 10, right: 10, padding: '3px 8px', borderRadius: 999, background: 'rgba(120,170,100,.22)', color: '#B9D9A8', fontSize: 12, fontWeight: 800 }}>Vue ✓</span>}
-              {estProchaine && <span style={{ position: 'absolute', top: 10, right: 10, padding: '3px 8px', borderRadius: 999, background: accent, color: '#1C1612', fontSize: 12, fontWeight: 800 }}>À voir</span>}
+              {e?.vue && <span style={{ position: 'absolute', top: 10, right: 10, padding: '3px 8px', borderRadius: 999, background: 'rgba(120,170,100,.22)', color: '#B9D9A8', fontSize: 13, fontWeight: 800 }}>Vue ✓</span>}
+              {estProchaine && <span style={{ position: 'absolute', top: 10, right: 10, padding: '3px 8px', borderRadius: 999, background: accent, color: '#1C1612', fontSize: 13, fontWeight: 800 }}>À voir</span>}
               {!e?.vue && !estProchaine && !ferme && <ChevronRight size={18} aria-hidden="true" style={{ flex: '0 0 auto', color: DC.soft }} />}
             </Link>
           );

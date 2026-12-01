@@ -55,6 +55,8 @@ export interface CdsHistoire {
   stats?: { lecteurs: string | null; utile: string | null };
   /** (propriétaire seulement) les chiffres bruts, et les « non » avec leur texte */
   chiffres?: CdsChiffres;
+  /** (propriétaire seulement) en construction, date et heure d'ouverture publique (réglables sans déploiement) */
+  cache?: boolean; depart?: string; heure?: string;
 }
 export interface CdsChiffres { lecteurs: number; utileOui: number; utileNon: number; non?: { texte: string; atMs: number }[] }
 export interface CdsPrix { suite: Record<number, number>; bonus: number; autreFin: number }

@@ -27,7 +27,7 @@ export function useSeanceAcces(s: SeanceVideo | null): { etat: SeanceEtat | null
     if (!s) return;
     if (!s.prive) { setEtat({ id: s.id, libre: true, raison: 'premiere', ouvreA: null, prix: 0, connecte: false, videoUrl: s.video }); return; }
     let vivant = true;
-    getSeanceEtat(s.id).then(e => { if (vivant) setEtat(e); })
+    getSeanceEtat(s.id).then(r => { if (vivant) setEtat(r); })
       .catch(() => { if (vivant) setEtat({ id: s.id, libre: false, raison: 'precedente_a_voir', ouvreA: null, prix: s.prix ?? 0, connecte: false, videoUrl: null }); });
     return () => { vivant = false; };
   }, [s, tour]);
