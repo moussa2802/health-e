@@ -13,7 +13,8 @@ import DrLoShell, { DC, usePalette } from '../../components/accueil/DrLoShell';
 import { getListe } from '../../services/casDuSoirService';
 import type { SeanceVideo } from '../../data/seances';
 import SeanceVerrou from '../../components/casdusoir/SeanceVerrou';
-import { getSeanceEtat, noterSeanceVue, type SeanceEtat } from '../../services/seanceService';
+import { ApercuCabinet } from '../../components/casdusoir/CabinetSaison';
+import { getSeanceEtat, getSeancesListe, noterSeanceVue, type SeanceEtat } from '../../services/seanceService';
 
 /**
  * L'ouverture d'une séance pour cette personne. Séance à vidéo publique (la 1) : libre tout de suite, sans appel.
@@ -48,6 +49,8 @@ const SeanceVideoVue: React.FC<{ s: SeanceVideo }> = ({ s }) => {
   const palette = usePalette();
   const visible = useSeanceVisible(s.publique);
   const { etat, recharger } = useSeanceAcces(s);
+  const [proprio, setProprio] = useState(false);
+  useEffect(() => { let v = true; getSeancesListe().then(r => { if (v) setProprio(!!r.proprio); }).catch(() => {}); return () => { v = false; }; }, []);
   const [fini, setFini] = useState(false);
   const vue = useRef(false);
   const suite = useRef<HTMLDivElement | null>(null);
@@ -84,6 +87,7 @@ const SeanceVideoVue: React.FC<{ s: SeanceVideo }> = ({ s }) => {
         <Link to={s.exercice.lien} className="drl-btn" style={bouton}>{s.exercice.bouton} <ChevronRight size={18} aria-hidden="true" /></Link>
       </div>
       </>)}
+      {proprio && <ApercuCabinet accent={palette.accent} onChange={() => { vue.current = false; recharger(); }} />}
       <p style={{ margin: '14px 0 24px', fontSize: 13, lineHeight: 1.5, color: DC.muted }}>Personnages inventés. Une séance ne remplace pas une consultation. En cas d'urgence, appelle le SAMU (1515).</p>
     </DrLoShell>
   );

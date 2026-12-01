@@ -41,4 +41,17 @@ function etat(s, { acces = {}, now = Date.now(), owner = false } = {}) {
   return { libre: false, raison: 'attendre', ouvreA, prix };
 }
 
-module.exports = { ATTENTE_JOURS, JOUR_MS, SEANCES, seanceParId, precedente, etat };
+/**
+ * Le parcours d'un visiteur « au jour n » pour l'aperçu du propriétaire : séances 1 à n−1 vues (la n−1 il y a 2 jours et 1 h,
+ * donc la n est ouverte) ; avec vueDuJour, la n vient d'être vue (la n+1 attend 2 jours, ou se débloque).
+ */
+function accesApercu(jour, vueDuJour = false, now = Date.now()) {
+  const vus = {};
+  for (const s of SEANCES) {
+    if (s.n < jour) vus[s.id] = now - (jour - s.n) * ATTENTE_JOURS * JOUR_MS - 3600 * 1000;
+    else if (s.n === jour && vueDuJour) vus[s.id] = now - 60 * 1000;
+  }
+  return { vus, debloques: [] };
+}
+
+module.exports = { ATTENTE_JOURS, JOUR_MS, SEANCES, seanceParId, precedente, etat, accesApercu };

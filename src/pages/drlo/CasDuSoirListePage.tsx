@@ -7,14 +7,13 @@
  */
 import React, { useEffect, useRef, useState } from 'react';
 import { Link, Navigate } from 'react-router-dom';
-import { ChevronRight } from 'lucide-react';
 import DrLoShell, { DC, usePalette } from '../../components/accueil/DrLoShell';
 import { Maj, PiedCas } from '../../components/casdusoir/CdsParts';
 import { IMAGES } from '../../config/images';
 import { getListe, quandLabel, setHistoire } from '../../services/casDuSoirService';
 import { SEANCES, SEANCES_PUBLIC, SEANCES_VIDEO } from '../../data/seances';
 import ChainesBientot, { useChainesVitrine } from '../../components/casdusoir/ChainesBientot';
-import { choisirUne } from '../../data/alaune';
+import CabinetSaison from '../../components/casdusoir/CabinetSaison';
 
 type Liste = Awaited<ReturnType<typeof getListe>>;
 
@@ -102,15 +101,6 @@ const CasDuSoirListePage: React.FC = () => {
     { id: 'cas', label: 'Cas du soir', sous: `${hs.length} histoire${hs.length > 1 ? 's' : ''}` },
     ...(chaines.length ? [{ id: 'chaines' as Partie, label: 'Chaînes', sous: 'bientôt' }] : []),
   ];
-  // À la une : ce qui a été publié en dernier, quelle que soit la partie
-  const une = choisirUne({ seances: cabinet, cas: hs, chaines });
-  const uneVue = (() => {
-    if (!une) return null;
-    if (une.kind === 'seance') { const x = cabinet.find(y => y.id === une.id)!; return { image: x.affiche, kicker: `LE CABINET · SÉANCE ${x.n}`, titre: x.titre, texte: x.accroche, bouton: 'Regarder', to: `/cas-du-soir/seance/${x.id}` }; }
-    if (une.kind === 'cas') { const h = hs.find(y => y.id === une.id)!; return { image: h.image || IMAGES.casDuSoir, kicker: `CAS DU SOIR · ÉPISODE ${h.parus} SUR ${h.total}`, titre: h.titre, texte: h.accroche, bouton: 'Lire', to: `/cas-du-soir/${h.id}` }; }
-    const c = chaines.find(y => y.id === une.id)!;
-    return { image: c.imageUrl, kicker: `CHAÎNE · ${c.episodes.length} ÉPISODE${c.episodes.length > 1 ? 'S' : ''} · BIENTÔT`, titre: c.name, texte: c.description, bouton: 'Voir', to: null };
-  })();
   // La partie ouverte : celle demandée (?partie=), sinon la dernière choisie, sinon le cabinet s'il a une séance
   const partie: Partie = parties.some(x => x.id === partieVoulue) ? (partieVoulue as Partie) : parties[0].id;
   const choisirP = (x: Partie) => { setPartieVoulue(x); try { sessionStorage.setItem(PARTIE_KEY, x); } catch { /* pas grave */ } };
@@ -125,24 +115,6 @@ const CasDuSoirListePage: React.FC = () => {
   return (
     <DrLoShell narrow backDirect back={{ to: '/', label: 'Retour à l\'accueil' }} palette={palette}>
       <h1 style={{ margin: '18px 0 0', fontFamily: 'Fraunces, serif', fontSize: 30, lineHeight: 1.15, color: DC.title }}>{cabinet.length > 0 ? 'Le cas du soir et le cabinet' : 'Le cas du soir'}</h1>
-      {/* À la une : une seule carte, la dernière publication (séance, cas ou chaîne) */}
-      {uneVue && (() => {
-        const contenu = (
-          <>
-            <span aria-hidden="true" style={{ flex: '0 0 92px', height: 120, borderRadius: 12, background: uneVue.image ? `center / cover url(${uneVue.image})` : `linear-gradient(135deg, ${palette.accent}55, rgba(28,20,13,.6))` }} />
-            <span style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
-              <span style={{ alignSelf: 'flex-start', padding: '2px 8px', borderRadius: 999, background: palette.accent, color: '#1C1612', fontSize: 13, fontWeight: 700 }}>À la une</span>
-              <span style={{ marginTop: 6, fontSize: 13, fontWeight: 700, letterSpacing: '.04em', color: palette.accent }}>{uneVue.kicker}</span>
-              <span style={{ marginTop: 2, fontFamily: 'Fraunces, serif', fontSize: 19, lineHeight: 1.15, fontWeight: 600, color: DC.title, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{uneVue.titre}</span>
-              <span style={{ marginTop: 'auto', paddingTop: 6, display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 14, fontWeight: 700, color: DC.text }}>{uneVue.bouton} <ChevronRight size={16} aria-hidden="true" /></span>
-            </span>
-          </>
-        );
-        const style: React.CSSProperties = { display: 'flex', gap: 12, width: '100%', margin: '14px 0 0', padding: 10, borderRadius: 18, border: `1px solid ${palette.accent}88`, background: `radial-gradient(80% 90% at 100% 0%, ${palette.accent}22, transparent 70%), ${DC.glass}`, textDecoration: 'none', color: DC.title, textAlign: 'left', fontFamily: 'inherit', cursor: 'pointer' };
-        return uneVue.to
-          ? <Link to={uneVue.to} className="drl-btn" aria-label={`À la une : ${uneVue.titre}`} style={style}>{contenu}</Link>
-          : <button type="button" onClick={() => choisirP('chaines')} className="drl-btn" aria-label={`À la une : ${uneVue.titre}, bientôt`} style={style}>{contenu}</button>;
-      })()}
       {/* Trois rendez-vous, trois onglets (29/11) : chacun n'affiche que sa partie, plus de long défilement */}
       {parties.length > 1 && (
         <div role="tablist" aria-label="Choisir une partie" onKeyDown={toucheP}
@@ -162,30 +134,8 @@ const CasDuSoirListePage: React.FC = () => {
       )}
       <div role={parties.length > 1 ? 'tabpanel' : undefined} id="partie-panneau" aria-labelledby={parties.length > 1 ? `partie-${partie}` : undefined} style={{ marginTop: 16 }}>
 
-      {/* LE CABINET : les séances en vidéo, la plus récente en premier (c'est là qu'arrive le lien en bio les soirs de séance) */}
-      {partie === 'cabinet' && cabinet.length > 0 && (
-        <>
-          <p style={{ margin: '0 0 12px', fontSize: 15, lineHeight: 1.5, color: DC.soft }}>Une patiente ou un patient au cabinet. Une séance en vidéo, puis un exercice pour toi.</p>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-            {cabinet.map((x, i) => (
-              <Link key={x.id} to={`/cas-du-soir/seance/${x.id}`} aria-label={`Séance ${x.n} : ${x.titre}`} className="drl-btn"
-                style={{ display: 'flex', flexDirection: 'column', padding: 10, borderRadius: 18, border: `1px solid ${i === 0 ? palette.accent : DC.line}`, background: DC.glass, textDecoration: 'none', color: DC.title }}>
-                <span style={{ position: 'relative', display: 'block' }}>
-                  <img src={x.affiche} alt="" style={{ display: 'block', width: '100%', aspectRatio: '16 / 10', borderRadius: 12, objectFit: 'cover' }} />
-                  {i === 0 && <span style={{ position: 'absolute', top: 8, left: 8, padding: '3px 9px', borderRadius: 999, background: palette.accent, color: '#1C1612', fontSize: 13, fontWeight: 700 }}>Nouveau</span>}
-                </span>
-                <span style={{ display: 'block', marginTop: 9, fontSize: 13, fontWeight: 700, letterSpacing: '.05em', color: palette.accent }}>SÉANCE {x.n} · {x.minutes} MIN{!x.publique && ' · VISIBLE PAR TOI SEULEMENT'}</span>
-                <span style={{ display: 'block', marginTop: 2, fontFamily: 'Fraunces, serif', fontSize: 22, lineHeight: 1.15, fontWeight: 600 }}>{x.titre}</span>
-                <span style={{ display: 'block', marginTop: 4, fontSize: 14, lineHeight: 1.45, color: DC.soft }}>{x.accroche}</span>
-                <span style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', marginTop: 12, minHeight: 46, borderRadius: 999, background: palette.accent, color: '#1C1612', fontSize: 15, fontWeight: 700, textAlign: 'center', padding: '0 10px' }}>Regarder et faire l'exercice</span>
-              </Link>
-            ))}
-            <p style={{ margin: 0, padding: '14px 12px', borderRadius: 16, border: `1px dashed ${DC.line}`, textAlign: 'center', fontSize: 14, color: DC.muted }}>
-              <span style={{ fontFamily: 'Fraunces, serif', fontSize: 16, color: DC.soft }}>{cabinet[0].n >= 5 ? 'Saison 2' : `Séance ${cabinet[0].n + 1}`}</span> · bientôt
-            </p>
-          </div>
-        </>
-      )}
+      {/* LE CABINET (proposition 2, 30/11) : ta prochaine séance en haut, puis la saison dans l'ordre, chaque séance avec son état pour toi */}
+      {partie === 'cabinet' && cabinet.length > 0 && <CabinetSaison seances={cabinet} accent={palette.accent} />}
 
       {/* LES CAS DU SOIR : les rayons (santé mentale, santé sexuelle) puis les affiches */}
       {partie === 'cas' && (

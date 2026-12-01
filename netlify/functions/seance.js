@@ -3,9 +3,13 @@
  * POST { action, id }, jeton Firebase facultatif (un visiteur ne voit que la séance 1). Aucun appel à l'IA.
  *
  *   etat { id }       → { id, libre, raison, ouvreA, prix, connecte, videoUrl }   videoUrl seulement si la séance est libre
+ *   liste {}          → { seances: [{ id, n, libre, raison, ouvreA, prix, vue }], connecte }   (page du cabinet, sans vidéo)
  *   vu { id }         → note la première lecture de la séance (compte seulement) : c'est elle qui lance le délai de la suivante
  *   debloquer { id }  → la séance tout de suite, avant la fin du délai (prix de la séance, une fois) ; 402 si pas assez d'étincelles
  *
+ * Aperçu du propriétaire (comme le cas du soir) : { jour: 1 à 5, vueDuJour: bool } → il voit le cabinet comme un visiteur qui en est
+ * à la séance « jour » (les précédentes vues, celle-ci ouverte ; vueDuJour : celle-ci vue à l'instant, la suivante en attente).
+ * Rien n'est écrit et rien n'est débité en aperçu. Ignoré pour tout autre compte.
  * Règle d'ouverture : _seances.js. Les vidéos privées sont dans Firebase Storage et ne sortent qu'en lien signé (2 h).
  * Firestore (écrit par le serveur seulement ; fermé au navigateur) : seanceAcces/{uid} = { vus: { id: ms }, debloques: [id] }.
  */
@@ -43,24 +47,35 @@ exports.handler = async (event) => {
   let body;
   try { body = JSON.parse(event.body || '{}'); } catch { return reply(400, { error: 'JSON invalide' }); }
   const action = String(body.action || '');
-  const s = S.seanceParId(String(body.id || ''));
-  if (!s) return reply(404, { error: 'Séance introuvable' });
+  // « liste » : l'état de toutes les séances pour la personne (sans lien vidéo), pour la page du cabinet
+  const s = action === 'liste' ? null : S.seanceParId(String(body.id || ''));
+  if (!s && action !== 'liste') return reply(404, { error: 'Séance introuvable' });
 
   try {
     const user = await verifyAuth(event);
     const uid = user ? user.uid : null;
     const owner = uid ? (await R.roleOf(uid)).owner : false;
     const now = Date.now();
-    const acces = await accesDe(uid);
+    // Aperçu du propriétaire : un faux parcours de visiteur, calculé ici, jamais enregistré
+    const jour = owner ? Math.floor(Number(body.jour)) : NaN;
+    const apercu = jour >= 1 && jour <= S.SEANCES.length;
+    const acces = apercu ? S.accesApercu(jour, !!body.vueDuJour, now) : await accesDe(uid);
+    const proprio = owner && !apercu; // en aperçu, le propriétaire est traité comme un visiteur
+
+    if (action === 'liste') {
+      const seances = S.SEANCES.map((x) => ({ id: x.id, n: x.n, ...S.etat(x, { acces, now, owner: proprio }), vue: Number(acces.vus[x.id]) > 0 }));
+      return reply(200, { seances, connecte: !!uid, proprio: owner, apercu });
+    }
 
     if (action === 'etat') {
-      const e = S.etat(s, { acces, now, owner });
-      return reply(200, { id: s.id, ...e, connecte: !!uid, videoUrl: e.libre ? await videoUrl(s.video) : null });
+      const e = S.etat(s, { acces, now, owner: proprio });
+      return reply(200, { id: s.id, ...e, connecte: !!uid, proprio: owner, apercu, videoUrl: e.libre ? await videoUrl(s.video) : null });
     }
 
     if (action === 'vu') {
       if (!uid) return reply(200, { ok: true, compte: false });
-      if (!S.etat(s, { acces, now, owner }).libre) return reply(403, { error: 'Cette séance n\'est pas encore ouverte pour toi.' });
+      if (apercu) return reply(200, { ok: true, apercu: true });
+      if (!S.etat(s, { acces, now, owner: proprio }).libre) return reply(403, { error: 'Cette séance n\'est pas encore ouverte pour toi.' });
       if (Number(acces.vus[s.id]) > 0) return reply(200, { ok: true, deja: true });
       await ACCES().doc(uid).set({ vus: { [s.id]: now } }, { merge: true });
       return reply(200, { ok: true });
@@ -68,9 +83,10 @@ exports.handler = async (event) => {
 
     if (action === 'debloquer') {
       if (!uid) return reply(401, { error: 'Crée ton espace pour débloquer cette séance.', compte: true });
-      const e = S.etat(s, { acces, now, owner });
+      const e = S.etat(s, { acces, now, owner: proprio });
       if (e.libre) return reply(200, { ok: true, deja: true });
       if (!(s.prix > 0)) return reply(409, { error: 'Cette séance ne se débloque pas.' });
+      if (apercu) return reply(409, { error: `Aperçu : rien n'est débité. Un visiteur paierait ici ${s.prix} étincelles.`, apercu: true });
       const hold = await reserveKoris(uid, 'seance', s.prix, { seance: s.id, quoi: 'debloquer' });
       if (hold.error) return reply(402, { error: 'Pas assez d\'étincelles', required: s.prix });
       try {

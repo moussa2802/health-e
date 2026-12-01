@@ -37,3 +37,26 @@ test('payée, elle est ouverte tout de suite ; le propriétaire voit tout', () =
   assert.equal(S.etat(s2, { acces: { debloques: [s2.id] }, now: T0 }).raison, 'debloquee');
   assert.equal(S.etat(s2, { owner: true }).libre, true);
 });
+
+test('aperçu du propriétaire : au jour n, les séances 1 à n−1 sont vues et la n est ouverte, la suivante fermée', () => {
+  for (let jour = 1; jour <= S.SEANCES.length; jour++) {
+    const acces = S.accesApercu(jour, false, T0);
+    for (const s of S.SEANCES) {
+      const e = S.etat(s, { acces, now: T0 });
+      assert.equal(Number(acces.vus[s.id]) > 0, s.n < jour, `J${jour} séance ${s.n} vue`);
+      assert.equal(e.libre, s.n <= jour, `J${jour} séance ${s.n} ouverte`);
+      if (s.n === jour + 1) assert.equal(e.raison, 'precedente_a_voir');
+    }
+  }
+});
+
+test('aperçu « déjà vue » : la séance du jour est vue, la suivante attend 2 jours (ou des étincelles)', () => {
+  const acces = S.accesApercu(3, true, T0);
+  const s4 = S.SEANCES.find((x: { n: number }) => x.n === 4);
+  const e = S.etat(s4, { acces, now: T0 });
+  assert.equal(e.libre, false);
+  assert.equal(e.raison, 'attendre');
+  assert.ok(e.ouvreA > T0 + 47 * 3600e3 && e.ouvreA <= T0 + 48 * 3600e3);
+  assert.equal(e.prix, 20);
+  assert.deepEqual(acces.debloques, []);
+});
