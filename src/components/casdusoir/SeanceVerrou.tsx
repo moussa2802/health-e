@@ -10,7 +10,7 @@ import { Lock, Unlock } from 'lucide-react';
 import { DC } from '../accueil/DrLoShell';
 import { FenetreConfirmer, creerEspaceDepuis, etoiles } from './CdsParts';
 import { useKoris } from '../../contexts/KorisContext';
-import { ATTENTE_SEANCE_JOURS, SEANCES_VIDEO, type SeanceVideo } from '../../data/seances';
+import { ATTENTE_SEANCE_JOURS, saisonDe, seancePrecedente, type SeanceVideo } from '../../data/seances';
 import { SeanceError, debloquerSeance, type SeanceEtat } from '../../services/seanceService';
 
 /** « dans 5 h », « demain à 14 h », « le 3/12 à 9 h » (heure de Dakar = UTC). */
@@ -30,12 +30,12 @@ const SeanceVerrou: React.FC<{ s: SeanceVideo; etat: SeanceEtat; accent: string;
   const [ouvert, setOuvert] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const prec = SEANCES_VIDEO.find(x => x.n === s.n - 1);
+  const prec = seancePrecedente(s);
   const attendre = etat.raison === 'attendre' && etat.ouvreA
     ? `La séance ${s.n} s'ouvre pour toi ${ouvreLabel(etat.ouvreA)}, sans rien payer.`
     : `Regarde d'abord la séance ${s.n - 1}${prec ? ` « ${prec.titre} »` : ''} : la séance ${s.n} s'ouvrira pour toi ${ATTENTE_SEANCE_JOURS} jours après, sans rien payer.`;
   // Date de sortie réglée (sans déploiement) et encore à venir : ce soir-là, la séance s'ouvre pour tout le monde
-  const sortieMs = etat.sortie ? Date.parse(`${etat.sortie}T21:00:00Z`) : NaN;
+  const sortieMs = etat.sortie && saisonDe(s) === 1 ? Date.parse(`${etat.sortie}T21:00:00Z`) : NaN;
   const sortieTxt = sortieMs > Date.now() ? ` Ou attends ${ouvreLabel(sortieMs)} : elle s'ouvrira pour tout le monde.` : '';
   const clic = () => {
     if (!etat.connecte) { creerEspaceDepuis(navigate, retour); return; }

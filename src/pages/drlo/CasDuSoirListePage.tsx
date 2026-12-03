@@ -12,7 +12,7 @@ import DrLoShell, { DC, usePalette } from '../../components/accueil/DrLoShell';
 import { Maj, PiedCas } from '../../components/casdusoir/CdsParts';
 import { IMAGES } from '../../config/images';
 import { getListe, quandLabel, setHistoire } from '../../services/casDuSoirService';
-import { SEANCES_VIDEO } from '../../data/seances';
+import { SEANCES_VIDEO, saisonDe } from '../../data/seances';
 import { choisirUne } from '../../data/alaune';
 import { getReglages, VIDES, type Reglages } from '../../services/reglagesService';
 import ReglagesRubrique from '../../components/casdusoir/ReglagesRubrique';
@@ -104,13 +104,13 @@ const CasDuSoirListePage: React.FC = () => {
   const affiches = hs.filter(h => onglet === 'tous' || rayonsDe(h).includes(onglet));
   const chaines = vitrine;
   // Visibilité d'une séance : le réglage (sans déploiement), sinon le code ; le propriétaire voit tout
-  const cabinet = SEANCES_VIDEO.filter(x => (reglages.seances[x.id]?.publique ?? x.publique) || liste.proprio).sort((a, b) => b.n - a.n);
+  const cabinet = SEANCES_VIDEO.filter(x => (reglages.seances[x.id]?.publique ?? x.publique) || liste.proprio).sort((a, b) => saisonDe(b) - saisonDe(a) || b.n - a.n);
   // À la une : celle choisie par Dr Lô (réglage), sinon la dernière sortie (séance, cas ou chaîne)
   const sorties = Object.fromEntries(Object.entries(reglages.seances).map(([id, r]) => [id, r.sortie]));
   const une = choisirUne({ seances: cabinet, cas: hs, chaines, sorties, force: reglages.une });
   const uneVue = (() => {
     if (!une) return null;
-    if (une.kind === 'seance') { const x = cabinet.find(y => y.id === une.id)!; return { image: x.affiche, kicker: `LE CABINET · SÉANCE ${x.n}`, titre: x.titre, texte: x.accroche, to: `/cas-du-soir/seance/${x.id}`, partie: 'cabinet' as Partie }; }
+    if (une.kind === 'seance') { const x = cabinet.find(y => y.id === une.id)!; return { image: x.affiche, kicker: `LE CABINET · ${saisonDe(x) > 1 ? `SAISON ${saisonDe(x)} · ` : ''}SÉANCE ${x.n}`, titre: x.titre, texte: x.accroche, to: `/cas-du-soir/seance/${x.id}`, partie: 'cabinet' as Partie }; }
     if (une.kind === 'cas') { const h = hs.find(y => y.id === une.id)!; return { image: h.image || IMAGES.casDuSoir, kicker: `LE CAS DU SOIR · ${statutLabel(h.statut, h.parus, h.total, h.ouverture).toUpperCase()}${h.adultes ? ' · 18+' : ''}`, titre: h.titre, texte: h.accroche, to: `/cas-du-soir/${h.id}`, partie: 'cas' as Partie }; }
     const c = chaines.find(y => y.id === une.id)!;
     return { image: c.imageUrl, kicker: 'LES CHAÎNES · BIENTÔT', titre: c.name, texte: c.description, to: null, partie: 'chaines' as Partie };
@@ -156,7 +156,7 @@ const CasDuSoirListePage: React.FC = () => {
       {liste.proprio && (
         <div style={{ marginTop: 12 }}>
           <ReglagesRubrique reglages={reglages} accent={palette.accent} onSaved={() => { void charger(); }}
-            seances={[...SEANCES_VIDEO].sort((a, b) => a.n - b.n)} cas={hs.map(h => ({ id: h.id, titre: h.titre, cache: h.cache, depart: h.depart, heure: h.heure }))} chaines={chaines.map(c => ({ id: c.id, name: c.name }))} />
+            seances={[...SEANCES_VIDEO].sort((a, b) => saisonDe(a) - saisonDe(b) || a.n - b.n)} cas={hs.map(h => ({ id: h.id, titre: h.titre, cache: h.cache, depart: h.depart, heure: h.heure }))} chaines={chaines.map(c => ({ id: c.id, name: c.name }))} />
         </div>
       )}
       {/* Trois rendez-vous, trois onglets (29/11) : chacun n'affiche que sa partie, plus de long défilement */}

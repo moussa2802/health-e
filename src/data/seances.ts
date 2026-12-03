@@ -175,6 +175,8 @@ export const SEANCES: Seance[] = [seance1];
  */
 export interface SeanceVideo {
   id: string;
+  /** La saison (1 par défaut). Le numéro `n` est celui de la séance DANS sa saison. */
+  saison?: number;
   n: number;
   titre: string;
   accroche: string;
@@ -193,7 +195,19 @@ export interface SeanceVideo {
   prive?: boolean;
   /** Prix en étincelles pour la voir avant que son délai soit passé (voir ATTENTE_SEANCE_JOURS). */
   prix?: number;
+  /**
+   * L'exercice est ouvert à tous, même quand la séance ne l'est pas encore pour la personne (saison 2, choix de Papa Moussa
+   * le 2/12/2026) : la vidéo des réseaux envoie vers l'exercice, il ne faut jamais y trouver un verrou.
+   */
+  exerciceLibre?: boolean;
 }
+
+/** Les personnages de chaque saison (titres de la page du cabinet) */
+export const SAISONS: Record<number, { nom: string; fin: string }> = {
+  1: { nom: 'Aïssatou', fin: 'Tu as vu toute la saison 1. Merci d\'avoir suivi Aïssatou jusqu\'au bout.' },
+  2: { nom: 'Fallou', fin: 'Tu as vu toute la saison 2. Merci d\'avoir suivi Fallou jusqu\'au bout.' },
+};
+export const saisonDe = (s: SeanceVideo) => s.saison ?? 1;
 
 /**
  * Le rythme des séances (décision de Papa Moussa, 28/11/2026, comme les cas du soir) : la séance 1 est libre ; la séance n
@@ -266,9 +280,86 @@ export const SEANCES_VIDEO: SeanceVideo[] = [{
   publique: true,
   prive: true,
   prix: 25,
+},
+// Saison 2 : Fallou, 22 ans, tenté par la pirogue (validée le 2/12/2026). Même rythme que la saison 1, exercices ouverts à tous.
+{
+  id: 'je-pars-jeudi',
+  saison: 2,
+  n: 1,
+  titre: 'Je pars jeudi',
+  accroche: 'Fallou a 22 ans. Sa place est payée, il part jeudi. Dr Lô ne le retient pas : il lui demande de raconter le soir où il a décidé.',
+  categorie: 'mentale',
+  minutes: 3,
+  video: '/videos/seances/s2e01-je-pars-jeudi.mp4',
+  affiche: '/images/seances/s2e01-affiche.webp',
+  exercice: { lien: '/exercice/ce-que-je-me-dis', titre: 'Ce que je me dis', bouton: 'Fais l\'exercice (1 min)' },
+  publique: true,
+  exerciceLibre: true,
+}, {
+  id: 'ma-mere-a-tout-mise-sur-moi',
+  saison: 2,
+  n: 2,
+  titre: 'Ma mère a tout misé sur moi',
+  accroche: '« Quand tu réussiras, tu me construiras une maison. » Sa mère le dit par amour. Fallou l\'entend comme une facture.',
+  categorie: 'mentale',
+  minutes: 3,
+  video: 'seances/s2e02-ma-mere-a-tout-mise-sur-moi.mp4',
+  affiche: '/images/seances/s2e02-affiche.webp',
+  exercice: { lien: '/exercice/parts-du-gateau', titre: 'Les parts du gâteau', bouton: 'Fais l\'exercice (1 min)' },
+  publique: true,
+  prive: true,
+  prix: 10,
+  exerciceLibre: true,
+}, {
+  id: 'il-a-construit-une-maison-a-sa-mere',
+  saison: 2,
+  n: 3,
+  titre: 'Il a construit une maison à sa mère',
+  accroche: 'Fallou suit un ami parti il y a deux ans. Dr Lô lui demande seulement : combien sont partis, et combien postent ?',
+  categorie: 'mentale',
+  minutes: 3,
+  video: 'seances/s2e03-il-a-construit-une-maison-a-sa-mere.mp4',
+  affiche: '/images/seances/s2e03-affiche.webp',
+  exercice: { lien: '/exercice/ce-qu-on-ne-poste-pas', titre: 'Ce qu\'on ne poste pas', bouton: 'Fais l\'exercice (1 min)' },
+  publique: true,
+  prive: true,
+  prix: 15,
+  exerciceLibre: true,
+}, {
+  id: 'deux-chemins',
+  saison: 2,
+  n: 4,
+  titre: 'Il n\'y a vraiment que deux chemins ?',
+  accroche: '« Soit je pars, soit je deviens un voleur. » Dr Lô ne parle pas de politique. Il demande à Fallou ce qu\'il fait chaque matin.',
+  categorie: 'mentale',
+  minutes: 3,
+  video: 'seances/s2e04-deux-chemins.mp4',
+  affiche: '/images/seances/s2e04-affiche.webp',
+  exercice: { lien: '/exercice/mes-3-petits-pas', titre: 'Mes 3 petits pas', bouton: 'Fais l\'exercice (1 min)' },
+  publique: true,
+  prive: true,
+  prix: 20,
+  exerciceLibre: true,
+}, {
+  id: 'je-l-ai-dit-a-ma-mere',
+  saison: 2,
+  n: 5,
+  titre: 'Je l\'ai dit à ma mère',
+  accroche: 'Ce soir, la mère de Fallou est venue au cabinet. Fin de la saison 2.',
+  categorie: 'mentale',
+  minutes: 3,
+  video: 'seances/s2e05-je-l-ai-dit-a-ma-mere.mp4',
+  affiche: '/images/seances/s2e05-affiche.webp',
+  exercice: { lien: '/exercice/ce-que-j-attends-de-toi', titre: 'Ce que j\'attends vraiment de toi', bouton: 'Faire l\'exercice des parents (2 min)' },
+  publique: true,
+  prive: true,
+  prix: 25,
+  exerciceLibre: true,
 }];
 
-export const seanceVideoById = (id: string) => SEANCES_VIDEO.find(s => s.id === id || String(s.n) === id) || null;
+export const seanceVideoById = (id: string) => SEANCES_VIDEO.find(s => s.id === id || (saisonDe(s) === 1 && String(s.n) === id)) || null;
+/** La séance d'avant, dans la même saison */
+export const seancePrecedente = (s: SeanceVideo) => SEANCES_VIDEO.find(x => saisonDe(x) === saisonDe(s) && x.n === s.n - 1) || null;
 export const seanceVideoDeLExercice = (lien: string) => SEANCES_VIDEO.find(s => s.exercice.lien === lien) || null;
 
 export const seanceById = (id: string) => SEANCES.find(s => s.id === id || String(s.n) === id) || null;

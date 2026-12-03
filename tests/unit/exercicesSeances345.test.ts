@@ -47,6 +47,7 @@ test('chaque exercice est rattaché à sa séance, et les séances 2 à 5 coûte
   assert.equal(seanceVideoDeLExercice('/exercice/ce-que-je-choisis')?.n, 3);
   assert.equal(seanceVideoDeLExercice('/exercice/demande')?.n, 4);
   assert.equal(seanceVideoDeLExercice('/exercice/nos-deux-langues')?.n, 5);
-  assert.deepEqual(SEANCES_VIDEO.map(s => [s.n, s.prix ?? 0, s.publique]), [[1, 0, true], [2, 10, true], [3, 15, true], [4, 20, true], [5, 25, true]]);
-  for (const s of SEANCES_VIDEO.slice(1)) assert.ok(s.prive && s.video.startsWith('seances/'), s.id);
+  // Deux saisons, même prix progressif ; dans chaque saison, la séance 1 est publique et gratuite, les suivantes privées
+  assert.deepEqual(SEANCES_VIDEO.map(s => [s.saison ?? 1, s.n, s.prix ?? 0, s.publique]), [1, 2].flatMap(k => [[k, 1, 0, true], [k, 2, 10, true], [k, 3, 15, true], [k, 4, 20, true], [k, 5, 25, true]]));
+  for (const s of SEANCES_VIDEO.filter(x => x.n > 1)) assert.ok(s.prive && s.video.startsWith('seances/'), s.id);
 });

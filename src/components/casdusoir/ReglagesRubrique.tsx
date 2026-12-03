@@ -28,7 +28,7 @@ const ReglagesRubrique: React.FC<{
   const est = (u: UneChoix) => (u === null ? une === null : !!une && une.kind === u.kind && une.id === u.id);
   const choix: { u: UneChoix; label: string }[] = [
     { u: null, label: 'Automatique' },
-    ...seances.map(x => ({ u: { kind: 'seance' as const, id: x.id }, label: `Séance ${x.n}` })),
+    ...seances.map(x => ({ u: { kind: 'seance' as const, id: x.id }, label: `${(x.saison ?? 1) > 1 ? `S${x.saison} · ` : ''}Séance ${x.n}` })),
     ...cas.map(h => ({ u: { kind: 'cas' as const, id: h.id }, label: h.titre })),
     ...chaines.map(c => ({ u: { kind: 'chaine' as const, id: c.id }, label: c.name })),
   ];
@@ -51,7 +51,7 @@ const ReglagesRubrique: React.FC<{
             const publique = r.publique ?? x.publique;
             return (
               <div key={x.id} style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 6 }}>
-                <span style={{ flex: '1 0 100%', fontSize: 14, color: DC.title }}>Séance {x.n} · {x.titre}</span>
+                <span style={{ flex: '1 0 100%', fontSize: 14, color: DC.title }}>{(x.saison ?? 1) > 1 ? `Saison ${x.saison} · ` : ''}Séance {x.n} · {x.titre}{(x.saison ?? 1) > 1 ? ' (la date sert seulement à « À la une »)' : ''}</span>
                 <label style={{ fontSize: 13, color: DC.soft }}>Sortie <input type="date" style={champ} defaultValue={r.sortie ?? SORTIES_SEANCES[x.id] ?? ''} disabled={busy}
                   onChange={e => save({ seances: { [x.id]: { sortie: e.target.value || null } } })} /></label>
                 <label style={{ fontSize: 13, color: DC.soft }}>Prix <input type="number" min={0} max={200} style={{ ...champ, width: 64 }} defaultValue={r.prix ?? x.prix ?? 0} disabled={busy || x.n <= 1}

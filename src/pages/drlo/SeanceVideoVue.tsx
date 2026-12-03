@@ -11,7 +11,7 @@ import { Link, Navigate } from 'react-router-dom';
 import { ChevronRight } from 'lucide-react';
 import DrLoShell, { DC, usePalette } from '../../components/accueil/DrLoShell';
 import { getListe } from '../../services/casDuSoirService';
-import type { SeanceVideo } from '../../data/seances';
+import { saisonDe, type SeanceVideo } from '../../data/seances';
 import SeanceVerrou from '../../components/casdusoir/SeanceVerrou';
 import { ApercuCabinet } from '../../components/casdusoir/CabinetSaison';
 import { getSeanceEtat, getSeancesListe, noterSeanceVue, type SeanceEtat } from '../../services/seanceService';
@@ -68,11 +68,15 @@ const SeanceVideoVue: React.FC<{ s: SeanceVideo }> = ({ s }) => {
 
   return (
     <DrLoShell narrow backDirect back={retour} palette={palette}>
-      <p style={{ margin: '18px 0 0', fontSize: 13, fontWeight: 700, letterSpacing: '.08em', color: palette.accent }}>LE CABINET · SÉANCE {s.n}{!s.publique && ' · visible par toi seulement'}</p>
+      <p style={{ margin: '18px 0 0', fontSize: 13, fontWeight: 700, letterSpacing: '.08em', color: palette.accent }}>LE CABINET · {saisonDe(s) > 1 ? `SAISON ${saisonDe(s)} · ` : ''}SÉANCE {s.n}{!s.publique && ' · visible par toi seulement'}</p>
       <h1 style={{ margin: '6px 0 6px', fontFamily: 'Fraunces, serif', fontSize: 30, lineHeight: 1.12, color: DC.title }}>{s.titre}</h1>
       <p style={{ margin: '0 0 14px', fontSize: 15, lineHeight: 1.5, color: DC.soft }}>{s.accroche}</p>
       {!etat.libre ? (
+        <>
+        {/* Saison 2 : l'exercice promis par la vidéo des réseaux reste ouvert, même si la séance ne l'est pas encore ici */}
+        {s.exerciceLibre && <Link to={s.exercice.lien} className="drl-btn" style={bouton}>{s.exercice.bouton} <ChevronRight size={18} aria-hidden="true" /></Link>}
         <SeanceVerrou s={s} etat={etat} accent={palette.accent} retour={`/cas-du-soir/seance/${s.id}`} onDone={recharger} />
+        </>
       ) : (<>
       <Link to={s.exercice.lien} className="drl-btn" style={bouton}>{s.exercice.bouton} <ChevronRight size={18} aria-hidden="true" /></Link>
 
@@ -83,7 +87,7 @@ const SeanceVideoVue: React.FC<{ s: SeanceVideo }> = ({ s }) => {
       <div ref={suite} style={{ marginTop: 16, padding: 16, borderRadius: 18, border: `1px solid ${fini ? palette.accent : DC.line}`, background: DC.glass, transition: 'border-color .6s' }}>
         <p style={{ margin: 0, fontSize: 13, fontWeight: 700, letterSpacing: '.08em', color: palette.accent }}>{fini ? 'ET TOI ?' : 'APRÈS LA VIDÉO'}</p>
         <h2 style={{ margin: '4px 0 6px', fontFamily: 'Fraunces, serif', fontSize: 22, lineHeight: 1.2, color: DC.title }}>{s.exercice.titre}</h2>
-        <p style={{ margin: '0 0 14px', fontSize: 15, lineHeight: 1.5, color: DC.soft }}>{s.exercice.lien === '/exercice/nos-deux-langues' ? 'À deux, sur un seul téléphone, en 2 minutes. À la fin, votre carte et vos deux demandes.' : 'Une minute. À la fin, ta carte et un conseil de Dr Lô.'}</p>
+        <p style={{ margin: '0 0 14px', fontSize: 15, lineHeight: 1.5, color: DC.soft }}>{s.exercice.lien === '/exercice/nos-deux-langues' ? 'À deux, sur un seul téléphone, en 2 minutes. À la fin, votre carte et vos deux demandes.' : s.exercice.lien === '/exercice/ce-que-j-attends-de-toi' ? 'Pour les parents (ou pour l\'enfant), en 2 minutes. À la fin, la phrase que vous voulez vraiment dire.' : 'Une minute. À la fin, ta carte et un conseil de Dr Lô.'}</p>
         <Link to={s.exercice.lien} className="drl-btn" style={bouton}>{s.exercice.bouton} <ChevronRight size={18} aria-hidden="true" /></Link>
       </div>
       </>)}

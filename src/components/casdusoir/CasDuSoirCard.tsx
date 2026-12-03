@@ -9,7 +9,7 @@ import { Link } from 'react-router-dom';
 import { ArrowRight } from 'lucide-react';
 import { DC } from '../accueil/DrLoShell';
 import { IMAGES } from '../../config/images';
-import { SEANCES_VIDEO } from '../../data/seances';
+import { SEANCES_VIDEO, saisonDe } from '../../data/seances';
 import { getEpisodesDe, getEtatDuMoment, getListe, type CdsEtat } from '../../services/casDuSoirService';
 
 // Réponse gardée sur le téléphone : 10 minutes si visible, 6 heures si masqué (pour ne pas interroger le serveur à chaque accueil)
@@ -49,7 +49,7 @@ const CasDuSoirCard: React.FC<{ accent: string }> = ({ accent }) => {
   const courant = episodes.find(e => e.etat === 'a_lire') ?? null;
   const reprendre = courant && lus > 0 ? { to: `/cas-du-soir/${h.id}/${courant.n}`, label: `Reprendre « ${h.titre} » · épisode ${courant.n}` } : null;
 
-  const seance = SEANCES_VIDEO.filter(x => x.publique || liste?.proprio || import.meta.env.DEV).sort((a, b) => b.n - a.n)[0];
+  const seance = SEANCES_VIDEO.filter(x => x.publique || liste?.proprio || import.meta.env.DEV).sort((a, b) => saisonDe(b) - saisonDe(a) || b.n - a.n)[0];
   const cas = liste?.histoires ? [...liste.histoires].sort((a, b) => RANG[a.statut] - RANG[b.statut] || (b.ouverture ?? 0) - (a.ouverture ?? 0)) : [];
   const affiches = [...(seance ? [seance.affiche] : []), ...(cas.length ? cas.map(c => c.image || IMAGES.casDuSoir) : [h.image || IMAGES.casDuSoir])].slice(0, 3);
   const nbCas = cas.length || 1;

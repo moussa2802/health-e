@@ -1,7 +1,7 @@
 /**
  * CabinetSaison — l'onglet « Le cabinet » de la rubrique (proposition 2 choisie par Papa Moussa le 30/11/2026) :
  * en haut, « Ta prochaine séance » (ou « Commence ici » pour un nouveau visiteur) et la barre d'avancement ; puis la saison
- * dans l'ordre (1 → 5), chaque séance avec SON état pour la personne : Vue ✓, À voir (la prochaine, en doré), ouverte,
+ * saison par saison, la plus récente en haut (2/12/2026), chacune dans l'ordre (1 → 5), chaque séance avec SON état pour la personne : Vue ✓, À voir (la prochaine, en doré), ouverte,
  * ou fermée (la date d'ouverture, ou « après la séance n », et le prix en étincelles). Le serveur (fonction « seance »,
  * action « liste ») décide ; sans réponse, on montre la saison sans états, séance 1 en premier.
  */
@@ -9,7 +9,7 @@ import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ChevronRight, Lock } from 'lucide-react';
 import { DC } from '../accueil/DrLoShell';
-import type { SeanceVideo } from '../../data/seances';
+import { SAISONS, saisonDe, type SeanceVideo } from '../../data/seances';
 import { getApercuSeance, getSeancesListe, setApercuSeance, type SeanceListeItem } from '../../services/seanceService';
 
 const etoiles = (n: number) => `${n} étincelle${n > 1 ? 's' : ''}`;
@@ -57,19 +57,25 @@ const CabinetSaison: React.FC<{ seances: SeanceVideo[]; accent: string }> = ({ s
     return () => { vivant = false; };
   }, [tour]);
 
-  const liste = [...seances].sort((a, b) => a.n - b.n);
   const vue = (x: SeanceVideo) => !!etats?.[x.id]?.vue;
-  const nbVues = liste.filter(vue).length;
-  const prochaine = liste.find(x => !vue(x)) ?? null;
-  const toutVu = !!etats && !prochaine;
+  // Les saisons, la plus récente en haut ; chacune a son propre rythme (sa séance 1 est libre)
+  const saisons = [...new Set(seances.map(saisonDe))].sort((a, b) => b - a).map(k => {
+    const liste = seances.filter(x => saisonDe(x) === k).sort((a, b) => a.n - b.n);
+    const nbVues = liste.filter(vue).length;
+    return { k, liste, nbVues, prochaine: liste.find(x => !vue(x)) ?? null };
+  });
+  // Le raccourci : la saison commencée et pas finie (la plus récente), sinon la plus récente pas encore vue
+  const focus = saisons.find(z => z.nbVues > 0 && z.prochaine) ?? saisons.find(z => z.prochaine) ?? null;
+  const prochaine = focus?.prochaine ?? null;
+  const toutVu = !!etats && !focus;
 
   const sousTitre = (x: SeanceVideo): { t: string; dore?: boolean; lock?: boolean } | null => {
     const e = etats?.[x.id];
     if (!e) return null;
     if (e.vue) return { t: 'Revoir · refaire l\'exercice' };
     if (e.libre) return { t: 'Ouverte pour toi', dore: true };
-    // Sortie réglée et encore à venir : ce soir-là, ouverte pour tout le monde (c'est la date la plus utile à montrer si elle vient avant)
-    const sortie = e.sortie ? Date.parse(`${e.sortie}T21:00:00Z`) : NaN;
+    // Saison 1 : sortie réglée et encore à venir, ce soir-là ouverte pour tout le monde (si cette date vient avant)
+    const sortie = e.sortie && saisonDe(x) === 1 ? Date.parse(`${e.sortie}T21:00:00Z`) : NaN;
     if (sortie > Date.now() && !(e.raison === 'attendre' && e.ouvreA && e.ouvreA < sortie)) return { t: `S'ouvre ${quand(sortie)}${e.prix ? ` · ou ${etoiles(e.prix)}` : ''}`, lock: true };
     if (e.raison === 'attendre' && e.ouvreA) return { t: `S'ouvre ${quand(e.ouvreA)}${e.prix ? ` · ou ${etoiles(e.prix)}` : ''}`, lock: true };
     return { t: `Après la séance ${x.n - 1}${e.prix ? ` · ou ${etoiles(e.prix)}` : ''}`, lock: true };
@@ -77,14 +83,14 @@ const CabinetSaison: React.FC<{ seances: SeanceVideo[]; accent: string }> = ({ s
 
   return (
     <>
-      {/* Ta prochaine séance : le raccourci, avec l'avancement */}
-      {prochaine && (
-        <Link to={`/cas-du-soir/seance/${prochaine.id}`} className="drl-btn" aria-label={`${nbVues ? 'Ta prochaine séance' : 'Commence ici'} : séance ${prochaine.n}, ${prochaine.titre}`}
+      {/* Ta prochaine séance : le raccourci, avec l'avancement dans sa saison */}
+      {prochaine && focus && (
+        <Link to={`/cas-du-soir/seance/${prochaine.id}`} className="drl-btn" aria-label={`${focus.nbVues ? 'Ta prochaine séance' : 'Commence ici'} : saison ${focus.k}, séance ${prochaine.n}, ${prochaine.titre}`}
           style={{ display: 'flex', alignItems: 'center', gap: 12, padding: 12, borderRadius: 18, border: `1.5px solid ${accent}`, background: `${accent}1A`, textDecoration: 'none', color: DC.title }}>
           <img src={prochaine.affiche} alt="" style={{ flex: '0 0 auto', width: 64, height: 86, objectFit: 'cover', borderRadius: 10 }} />
           <span style={{ flex: 1, minWidth: 0 }}>
             <span style={{ display: 'block', fontSize: 13, fontWeight: 800, letterSpacing: '.05em', color: accent }}>
-              {nbVues ? `TA PROCHAINE SÉANCE · ${prochaine.n} SUR ${liste.length}` : `COMMENCE ICI · SÉANCE ${prochaine.n}`}
+              {focus.nbVues ? `TA PROCHAINE SÉANCE · ${prochaine.n} SUR ${focus.liste.length}` : `SAISON ${focus.k} · COMMENCE ICI`}
             </span>
             <span style={{ display: 'block', marginTop: 2, fontFamily: 'Fraunces, serif', fontSize: 19, lineHeight: 1.15, fontWeight: 600 }}>{prochaine.titre}</span>
           </span>
@@ -93,47 +99,50 @@ const CabinetSaison: React.FC<{ seances: SeanceVideo[]; accent: string }> = ({ s
       )}
       {toutVu && (
         <p style={{ margin: 0, padding: '12px 14px', borderRadius: 16, border: `1px solid ${accent}`, fontSize: 15, lineHeight: 1.45, color: DC.text }}>
-          Tu as vu toute la saison 1. Merci d'avoir suivi Aïssatou jusqu'au bout. La saison 2 arrive bientôt.
+          {saisons.length > 1 ? 'Tu as vu toutes les saisons du cabinet. Merci d\'avoir suivi jusqu\'au bout.' : SAISONS[saisons[0]?.k ?? 1]?.fin} La suite arrive bientôt.
         </p>
       )}
-      {etats && (
-        <div role="progressbar" aria-label="Ton avancement dans la saison" aria-valuemin={0} aria-valuemax={liste.length} aria-valuenow={nbVues}
+      {etats && focus && (
+        <div role="progressbar" aria-label={`Ton avancement dans la saison ${focus.k}`} aria-valuemin={0} aria-valuemax={focus.liste.length} aria-valuenow={focus.nbVues}
           style={{ height: 6, margin: '10px 0 4px', borderRadius: 3, background: 'rgba(255,255,255,.08)', overflow: 'hidden' }}>
-          <span style={{ display: 'block', height: '100%', width: `${(nbVues / liste.length) * 100}%`, background: accent }} />
+          <span style={{ display: 'block', height: '100%', width: `${(focus.nbVues / focus.liste.length) * 100}%`, background: accent }} />
         </div>
       )}
 
-      <p style={{ margin: '14px 0 8px', fontSize: 13, fontWeight: 800, letterSpacing: '.08em', color: DC.muted }}>SAISON 1 · AÏSSATOU</p>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 9 }}>
-        {liste.map(x => {
-          const e = etats?.[x.id];
-          const st = sousTitre(x);
-          const estProchaine = prochaine?.id === x.id && !!etats;
-          const ferme = !!st?.lock;
-          return (
-            <Link key={x.id} to={`/cas-du-soir/seance/${x.id}`} aria-label={`Séance ${x.n} : ${x.titre}${e?.vue ? ', vue' : ferme ? ', pas encore ouverte' : ''}`} className="drl-btn"
-              style={{ position: 'relative', display: 'flex', alignItems: 'center', gap: 12, padding: 10, borderRadius: 18, border: `${estProchaine ? 1.5 : 1}px solid ${estProchaine ? accent : DC.line}`, background: estProchaine ? `${accent}14` : DC.glass, textDecoration: 'none', color: DC.title }}>
-              <img src={x.affiche} alt="" style={{ flex: '0 0 auto', width: 58, height: 78, objectFit: 'cover', borderRadius: 10, filter: ferme ? 'grayscale(.7) brightness(.55)' : undefined }} />
-              <span style={{ flex: 1, minWidth: 0, paddingRight: e?.vue || estProchaine ? 56 : 0 }}>
-                <span style={{ display: 'block', fontSize: 13, fontWeight: 800, letterSpacing: '.05em', color: accent }}>SÉANCE {x.n}{x.n === liste.length ? ' · FIN DE SAISON' : ` · ${x.minutes} MIN`}{!x.publique && ' · VISIBLE PAR TOI SEULEMENT'}</span>
-                <span style={{ display: 'block', marginTop: 2, fontFamily: 'Fraunces, serif', fontSize: 17, lineHeight: 1.2, fontWeight: 600 }}>{x.titre}</span>
-                {st && (
-                  <span style={{ display: 'flex', alignItems: 'center', gap: 5, marginTop: 3, fontSize: 13, lineHeight: 1.35, color: st.dore ? accent : DC.soft, fontWeight: st.dore ? 700 : 500 }}>
-                    {st.lock && <Lock size={13} aria-hidden="true" style={{ flex: '0 0 auto' }} />}{st.t}
+      {saisons.map(z => (
+        <React.Fragment key={z.k}>
+          <p style={{ margin: '14px 0 8px', fontSize: 13, fontWeight: 800, letterSpacing: '.08em', color: DC.muted }}>
+            SAISON {z.k}{SAISONS[z.k] ? ` · ${SAISONS[z.k].nom.toUpperCase()}` : ''}{z === saisons[0] && saisons.length > 1 ? ' · NOUVELLE' : ''}
+          </p>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 9 }}>
+            {z.liste.map(x => {
+              const e = etats?.[x.id];
+              const st = sousTitre(x);
+              const estProchaine = prochaine?.id === x.id && !!etats;
+              const ferme = !!st?.lock;
+              return (
+                <Link key={x.id} to={`/cas-du-soir/seance/${x.id}`} aria-label={`Saison ${z.k}, séance ${x.n} : ${x.titre}${e?.vue ? ', vue' : ferme ? ', pas encore ouverte' : ''}`} className="drl-btn"
+                  style={{ position: 'relative', display: 'flex', alignItems: 'center', gap: 12, padding: 10, borderRadius: 18, border: `${estProchaine ? 1.5 : 1}px solid ${estProchaine ? accent : DC.line}`, background: estProchaine ? `${accent}14` : DC.glass, textDecoration: 'none', color: DC.title }}>
+                  <img src={x.affiche} alt="" style={{ flex: '0 0 auto', width: 58, height: 78, objectFit: 'cover', borderRadius: 10, filter: ferme ? 'grayscale(.7) brightness(.55)' : undefined }} />
+                  <span style={{ flex: 1, minWidth: 0, paddingRight: e?.vue || estProchaine ? 56 : 0 }}>
+                    <span style={{ display: 'block', fontSize: 13, fontWeight: 800, letterSpacing: '.05em', color: accent }}>SÉANCE {x.n}{x.n === z.liste.length && z.liste.length >= 5 ? ' · FIN DE SAISON' : ` · ${x.minutes} MIN`}{!x.publique && ' · VISIBLE PAR TOI SEULEMENT'}</span>
+                    <span style={{ display: 'block', marginTop: 2, fontFamily: 'Fraunces, serif', fontSize: 17, lineHeight: 1.2, fontWeight: 600 }}>{x.titre}</span>
+                    {st && (
+                      <span style={{ display: 'flex', alignItems: 'center', gap: 5, marginTop: 3, fontSize: 13, lineHeight: 1.35, color: st.dore ? accent : DC.soft, fontWeight: st.dore ? 700 : 500 }}>
+                        {st.lock && <Lock size={13} aria-hidden="true" style={{ flex: '0 0 auto' }} />}{st.t}
+                      </span>
+                    )}
                   </span>
-                )}
-              </span>
-              {e?.vue && <span style={{ position: 'absolute', top: 10, right: 10, padding: '3px 8px', borderRadius: 999, background: 'rgba(120,170,100,.22)', color: '#B9D9A8', fontSize: 13, fontWeight: 800 }}>Vue ✓</span>}
-              {estProchaine && <span style={{ position: 'absolute', top: 10, right: 10, padding: '3px 8px', borderRadius: 999, background: accent, color: '#1C1612', fontSize: 13, fontWeight: 800 }}>À voir</span>}
-              {!e?.vue && !estProchaine && !ferme && <ChevronRight size={18} aria-hidden="true" style={{ flex: '0 0 auto', color: DC.soft }} />}
-            </Link>
-          );
-        })}
-        <p style={{ margin: 0, padding: '13px 12px', borderRadius: 16, border: `1px dashed ${DC.line}`, textAlign: 'center', fontSize: 14, color: DC.muted }}>
-          <span style={{ fontFamily: 'Fraunces, serif', fontSize: 16, color: DC.soft }}>{liste.length >= 5 ? 'Saison 2' : `Séance ${liste.length + 1}`}</span> · bientôt
-        </p>
-      </div>
-      {proprio && <ApercuCabinet accent={accent} total={liste.length} onChange={() => setTour(t => t + 1)} />}
+                  {e?.vue && <span style={{ position: 'absolute', top: 10, right: 10, padding: '3px 8px', borderRadius: 999, background: 'rgba(120,170,100,.22)', color: '#B9D9A8', fontSize: 13, fontWeight: 800 }}>Vue ✓</span>}
+                  {estProchaine && <span style={{ position: 'absolute', top: 10, right: 10, padding: '3px 8px', borderRadius: 999, background: accent, color: '#1C1612', fontSize: 13, fontWeight: 800 }}>À voir</span>}
+                  {!e?.vue && !estProchaine && !ferme && <ChevronRight size={18} aria-hidden="true" style={{ flex: '0 0 auto', color: DC.soft }} />}
+                </Link>
+              );
+            })}
+          </div>
+        </React.Fragment>
+      ))}
+      {proprio && <ApercuCabinet accent={accent} total={Math.max(5, ...seances.map(x => x.n))} onChange={() => setTour(t => t + 1)} />}
     </>
   );
 };

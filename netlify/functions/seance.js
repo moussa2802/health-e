@@ -59,14 +59,14 @@ exports.handler = async (event) => {
     const now = Date.now();
     // Aperçu du propriétaire : un faux parcours de visiteur, calculé ici, jamais enregistré
     const jour = owner ? Math.floor(Number(body.jour)) : NaN;
-    const apercu = jour >= 1 && jour <= S.SEANCES.length;
+    const apercu = jour >= 1 && jour <= Math.max(...S.SEANCES.map((x) => x.n)); // jour n dans chaque saison
     const acces = apercu ? S.accesApercu(jour, !!body.vueDuJour, now) : await accesDe(uid);
     const proprio = owner && !apercu; // en aperçu, le propriétaire est traité comme un visiteur
     const reglages = await G.lire();
     const opt = (x) => ({ acces, now, owner: proprio, reglage: G.seance(reglages, x.id) });
 
     if (action === 'liste') {
-      const seances = S.SEANCES.map((x) => ({ id: x.id, n: x.n, ...S.etat(x, opt(x)), vue: Number(acces.vus[x.id]) > 0, ...(G.seance(reglages, x.id).sortie ? { sortie: G.seance(reglages, x.id).sortie } : {}) }));
+      const seances = S.SEANCES.map((x) => ({ id: x.id, saison: S.saisonDe(x), n: x.n, ...S.etat(x, opt(x)), vue: Number(acces.vus[x.id]) > 0, ...(G.seance(reglages, x.id).sortie ? { sortie: G.seance(reglages, x.id).sortie } : {}) }));
       return reply(200, { seances, connecte: !!uid, proprio: owner, apercu });
     }
 

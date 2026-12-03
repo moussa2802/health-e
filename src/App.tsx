@@ -79,6 +79,7 @@ const ExerciceLangueAmourPage = lazy(() => import("./pages/drlo/ExerciceLangueAm
 const ExerciceVieEcranPage = lazy(() => import("./pages/drlo/ExerciceVieEcranPage"));
 const ExerciceSeancePage = lazy(() => import("./pages/drlo/ExerciceSeancePage"));
 const ExerciceDeuxLanguesPage = lazy(() => import("./pages/drlo/ExerciceDeuxLanguesPage"));
+const ExerciceSaison2Page = lazy(() => import("./pages/drlo/ExerciceSaison2Page"));
 const ProApplyPage = lazy(() => import("./pages/drlo/ProApplyPage"));
 const InfosPage = lazy(() => import("./pages/drlo/InfosPage"));
 const PointPage = lazy(() => import("./pages/drlo/PointPage"));
@@ -182,6 +183,11 @@ const AppChrome: React.FC = () => {
             <Route path="/exercice/ce-que-je-choisis" element={<ExerciceSeancePage key="mere" quel="mere" />} />
             <Route path="/exercice/demande" element={<ExerciceSeancePage key="demande" quel="demande" />} />
             <Route path="/exercice/nos-deux-langues" element={<ExerciceDeuxLanguesPage />} />
+            <Route path="/exercice/ce-que-je-me-dis" element={<ExerciceSaison2Page key="pensee" quel="pensee" />} />
+            <Route path="/exercice/parts-du-gateau" element={<ExerciceSaison2Page key="gateau" quel="gateau" />} />
+            <Route path="/exercice/ce-qu-on-ne-poste-pas" element={<ExerciceSaison2Page key="vitrine" quel="vitrine" />} />
+            <Route path="/exercice/mes-3-petits-pas" element={<ExerciceSaison2Page key="petits-pas" quel="petits-pas" />} />
+            <Route path="/exercice/ce-que-j-attends-de-toi" element={<ExerciceSaison2Page key="attentes" quel="attentes" />} />
             <Route path="/cas-du-soir/:id/lecon" element={<CasDuSoirLeconPage />} />
             <Route path="/cas-du-soir/:id/:episode" element={<CasDuSoirEpisodePage />} />
             <Route path="/penc" element={<PencPage />} />
