@@ -8,6 +8,7 @@ import {
   Bell,
   ClipboardCheck,
   Coins,
+  Wallet,
   BarChart3,
 } from "lucide-react";
 import { useLanguage } from "../../contexts/LanguageContext";
@@ -57,6 +58,11 @@ const AdminSidebar = () => {
           path: "/admin/evaluations",
           icon: ClipboardCheck,
           label: language === "fr" ? "Évaluations" : "Evaluations",
+        },
+        {
+          path: "/admin/paiements",
+          icon: Wallet,
+          label: language === "fr" ? "Paiements" : "Payments",
         },
         {
           path: "/admin/koris-credit",

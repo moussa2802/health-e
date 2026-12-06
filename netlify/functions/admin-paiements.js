@@ -1,14 +1,14 @@
 /**
- * admin-paiements — le suivi des paiements de Dr Lô (espace propriétaire, onglet « Paiements »). LECTURE SEULE.
- * GET, jeton Firebase du propriétaire obligatoire (staff/{uid}.drlo ou role 'owner') ; tout autre compte reçoit 403.
+ * admin-paiements — le suivi des paiements, dans le compte admin (/admin/paiements). LECTURE SEULE.
+ * GET, jeton Firebase d'un compte admin (users/{uid}.type === 'admin') ou du propriétaire (staff drlo/owner) ; sinon 403.
  *
  * Source : koris_orders/{id}, une commande d'étincelles par achat (Wave aujourd'hui, PayTech avant le 27/11/2026).
  * Renvoie { paiements: [...] }, les plus récents d'abord, sans aucune donnée personnelle :
- *   { id, at, payeLe, montant, prix, etincelles, pack, moyen, statut, client, toi, anomalie }
+ *   { id, at, payeLe, montant, prix, etincelles, pack, moyen, statut, client, equipe, anomalie }
  *   - at : la date de la commande ; payeLe : la date où l'argent est arrivé (commande payée) ;
  *   - montant : la somme reçue (paidAmount de Wave, sinon le prix du pack), 0 si rien n'est arrivé ;
  *   - client : un code court et stable par compte (jamais l'identifiant ni le nom), pour voir qui revient ;
- *   - toi : la commande vient de ton propre compte (tes essais).
+ *   - equipe : la commande vient d'un compte de l'équipe (admin ou propriétaire) : ce sont des essais, exclus des totaux par défaut.
  * Les totaux, le calendrier et les filtres sont calculés dans la page (src/utils/paiements.ts).
  */
 const crypto = require('crypto');
@@ -31,7 +31,7 @@ function ms(v) {
 }
 const code = (uid) => (uid ? crypto.createHash('sha256').update(`paie|${uid}`).digest('hex').slice(0, 6).toUpperCase() : '—');
 
-function compacter(id, o, ownerUid) {
+function compacter(id, o, equipe) {
   const statut = ['completed', 'pending', 'failed', 'init_failed'].includes(o.status) ? o.status : 'autre';
   const prix = Number(o.price) || 0;
   const recu = Number.isFinite(Number(o.paidAmount)) && o.paidAmount !== undefined && o.paidAmount !== null ? Number(o.paidAmount) : prix;
@@ -48,7 +48,7 @@ function compacter(id, o, ownerUid) {
     moyen: o.provider === 'wave' ? 'wave' : (o.provider || 'paytech'),
     statut,
     client: code(o.userId),
-    toi: !!ownerUid && o.userId === ownerUid,
+    equipe: !!o.userId && equipe.has(o.userId),
     anomalie: o.anomaly ? String(o.anomaly).slice(0, 160) : null,
   };
 }
@@ -58,10 +58,17 @@ exports.handler = async (event) => {
   if (event.httpMethod !== 'GET') return reply(405, { error: 'Méthode non autorisée' });
   const user = await verifyAuth(event).catch(() => null);
   if (!user) return reply(401, { error: 'Connexion requise' });
-  if (!(await R.roleOf(user.uid)).owner) return reply(403, { error: 'Réservé au propriétaire' });
+  const [profil, role] = await Promise.all([db.collection('users').doc(user.uid).get(), R.roleOf(user.uid)]);
+  if (!(profil.exists && (profil.data() || {}).type === 'admin') && !role.owner) return reply(403, { error: 'Accès réservé aux administrateurs' });
   try {
-    const snap = await db.collection('koris_orders').get();
-    const paiements = snap.docs.map(d => compacter(d.id, d.data() || {}, user.uid))
+    const [snap, admins, drlo, owners] = await Promise.all([
+      db.collection('koris_orders').get(),
+      db.collection('users').where('type', '==', 'admin').get(),
+      db.collection('staff').where('drlo', '==', true).get(),
+      db.collection('staff').where('role', '==', 'owner').get(),
+    ]);
+    const equipe = new Set([user.uid, ...admins.docs.map(d => d.id), ...drlo.docs.map(d => d.id), ...owners.docs.map(d => d.id)]);
+    const paiements = snap.docs.map(d => compacter(d.id, d.data() || {}, equipe))
       .sort((a, b) => (b.payeLe ?? b.at ?? 0) - (a.payeLe ?? a.at ?? 0))
       .slice(0, MAX);
     return reply(200, { paiements, total: snap.size });

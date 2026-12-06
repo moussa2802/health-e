@@ -1,12 +1,11 @@
 /**
- * PaiementsAdmin — « Paiements » dans l'espace Dr Lô : tout l'argent reçu (achats d'étincelles par Wave, et PayTech avant),
+ * PaiementsAdmin — « Paiements » dans le compte admin (/admin/paiements) : tout l'argent reçu (achats d'étincelles par Wave, et PayTech avant),
  * aujourd'hui, cette semaine, ce mois-ci et depuis le début, un calendrier jour par jour, et la liste de chaque commande.
  * Lecture seule (admin-paiements). Aucune donnée personnelle : chaque client n'est qu'un code court.
  */
 import React, { useEffect, useMemo, useState } from 'react';
 import { ChevronLeft, ChevronRight, Loader2, RefreshCw } from 'lucide-react';
-import { DC, card } from './DrLoShell';
-import type { MomentPalette } from '../../utils/drloMoment';
+import { DC, card } from '../accueil/DrLoShell';
 import { auth } from '../../utils/firebase';
 import { abandonne, cleJour, fcfa, grilleMois, parJour, resume, totalMois, type Paiement, type Somme } from '../../utils/paiements';
 
@@ -52,8 +51,7 @@ const chip = (actif: boolean, accent: string): React.CSSProperties => ({
   color: actif ? DC.title : DC.soft, fontSize: 14, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit',
 });
 
-const PaiementsAdmin: React.FC<{ palette: MomentPalette }> = ({ palette }) => {
-  const accent = palette.accent;
+const PaiementsAdmin: React.FC<{ accent?: string }> = ({ accent = '#F2B66D' }) => {
   const [ps, setPs] = useState<Paiement[] | null>(null);
   const [error, setError] = useState('');
   const [charge, setCharge] = useState(false);
@@ -79,7 +77,7 @@ const PaiementsAdmin: React.FC<{ palette: MomentPalette }> = ({ palette }) => {
   const repartition = useMemo(() => {
     const packs: Record<string, Somme> = {}, moyens: Record<string, Somme> = {};
     for (const p of ps ?? []) {
-      if (p.statut !== 'completed' || p.payeLe == null || (!avecMoi && p.toi) || !cleJour(p.payeLe).startsWith(prefixeMois)) continue;
+      if (p.statut !== 'completed' || p.payeLe == null || (!avecMoi && p.equipe) || !cleJour(p.payeLe).startsWith(prefixeMois)) continue;
       for (const [cible, k] of [[packs, p.pack], [moyens, p.moyen === 'wave' ? 'Wave' : p.moyen === 'paytech' ? 'PayTech' : p.moyen]] as const) {
         const s = (cible[k] ??= { montant: 0, n: 0, etincelles: 0 }); s.montant += p.montant; s.n += 1; s.etincelles += p.etincelles;
       }
@@ -88,7 +86,7 @@ const PaiementsAdmin: React.FC<{ palette: MomentPalette }> = ({ palette }) => {
   }, [ps, avecMoi, prefixeMois]);
 
   const liste = useMemo(() => (ps ?? []).filter((p) => {
-    if (!avecMoi && p.toi) return false;
+    if (!avecMoi && p.equipe) return false;
     const t = p.payeLe ?? p.at;
     if (jour && (t == null || cleJour(t) !== jour)) return false;
     if (filtre === 'payes') return p.statut === 'completed';
@@ -99,7 +97,7 @@ const PaiementsAdmin: React.FC<{ palette: MomentPalette }> = ({ palette }) => {
   const compte = useMemo(() => {
     const c = { payes: 0, attente: 0, echecs: 0, tous: 0 };
     for (const p of ps ?? []) {
-      if (!avecMoi && p.toi) continue;
+      if (!avecMoi && p.equipe) continue;
       c.tous += 1;
       if (p.statut === 'completed') c.payes += 1; else if (p.statut === 'pending') c.attente += 1; else if (p.statut === 'failed' || p.statut === 'init_failed') c.echecs += 1;
     }
@@ -112,12 +110,12 @@ const PaiementsAdmin: React.FC<{ palette: MomentPalette }> = ({ palette }) => {
   const aujourdhui = cleJour(now);
   const maxJour = Math.max(1, ...Object.entries(jours).filter(([k]) => k.startsWith(prefixeMois)).map(([, v]) => v.montant));
   const changerMois = (d: number) => { setJour(null); setVue(({ a, m }) => { const x = new Date(Date.UTC(a, m + d, 1)); return { a: x.getUTCFullYear(), m: x.getUTCMonth() }; }); };
-  const mesAchats = ps.filter(p => p.toi && p.statut === 'completed').length;
+  const mesAchats = ps.filter(p => p.equipe && p.statut === 'completed').length;
 
   return (
     <section>
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-        <p style={{ margin: 0, flex: '1 1 240px', fontSize: 14, color: DC.soft }}>L'argent reçu pour les étincelles, visible par toi seul. Heure de Dakar.</p>
+        <p style={{ margin: 0, flex: '1 1 240px', fontSize: 14, color: DC.soft }}>L'argent reçu pour les étincelles, visible par les comptes admin seulement. Heure de Dakar.</p>
         <button type="button" onClick={recharger} disabled={charge} className="drl-btn" style={{ ...chip(false, accent), display: 'inline-flex', alignItems: 'center', gap: 6 }}>
           <RefreshCw size={15} className={charge ? 'animate-spin' : undefined} aria-hidden="true" /> Actualiser
         </button>
@@ -133,7 +131,7 @@ const PaiementsAdmin: React.FC<{ palette: MomentPalette }> = ({ palette }) => {
       {mesAchats > 0 && (
         <label style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 10, fontSize: 14, color: DC.soft, cursor: 'pointer', minHeight: 40 }}>
           <input type="checkbox" checked={avecMoi} onChange={(e) => setAvecMoi(e.target.checked)} style={{ width: 18, height: 18 }} />
-          Compter mes propres achats ({mesAchats}, tes essais)
+          Compter les achats de l'équipe ({mesAchats}, vos essais)
         </label>
       )}
 
@@ -203,7 +201,7 @@ const PaiementsAdmin: React.FC<{ palette: MomentPalette }> = ({ palette }) => {
               <li key={p.id} style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', padding: '10px 12px', borderRadius: 12, border: `1px solid ${DC.line}`, background: 'rgba(255,255,255,.03)' }}>
                 <div style={{ flex: '1 1 160px', minWidth: 0 }}>
                   <div style={{ fontSize: 15, color: DC.title, fontWeight: 700 }}>{p.statut === 'completed' ? fcfa(p.montant) : <span style={{ color: DC.muted }}>{fcfa(p.prix)}</span>} <span style={{ fontWeight: 500, color: DC.soft }}>· {p.pack} ({p.etincelles} ét.)</span></div>
-                  <div style={{ fontSize: 13, color: DC.faint }}>{heure(p.payeLe ?? p.at)} · {p.moyen === 'wave' ? 'Wave' : p.moyen === 'paytech' ? 'PayTech' : p.moyen} · client {p.client}{p.toi ? ' (toi)' : ''}</div>
+                  <div style={{ fontSize: 13, color: DC.faint }}>{heure(p.payeLe ?? p.at)} · {p.moyen === 'wave' ? 'Wave' : p.moyen === 'paytech' ? 'PayTech' : p.moyen} · client {p.client}{p.equipe ? ' (équipe)' : ''}</div>
                   {p.anomalie && <div style={{ fontSize: 13, color: '#F09A7A', marginTop: 2 }}>À vérifier : {p.anomalie}</div>}
                 </div>
                 <span style={{ flex: 'none', fontSize: 13, fontWeight: 700, color: st.couleur, padding: '3px 10px', borderRadius: 999, border: `1px solid ${st.couleur}66` }}>{st.label}</span>

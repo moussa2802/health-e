@@ -1,11 +1,11 @@
 /**
- * Calculs du suivi des paiements (onglet « Paiements » de l'espace Dr Lô) : totaux par période, calendrier par jour.
+ * Calculs du suivi des paiements (page « Paiements » du compte admin) : totaux par période, calendrier par jour.
  * Les dates sont en heure de Dakar, c'est-à-dire en UTC (pas d'heure d'été au Sénégal).
  */
 export type StatutPaiement = 'completed' | 'pending' | 'failed' | 'init_failed' | 'autre';
 export interface Paiement {
   id: string; at: number | null; payeLe: number | null; montant: number; prix: number; etincelles: number;
-  pack: string; moyen: string; statut: StatutPaiement; client: string; toi: boolean; anomalie: string | null;
+  pack: string; moyen: string; statut: StatutPaiement; client: string; equipe: boolean; anomalie: string | null;
 }
 export interface Somme { montant: number; n: number; etincelles: number }
 
@@ -20,8 +20,8 @@ export const debutJour = (t: number) => Math.floor(t / JOUR) * JOUR;
 export const debutSemaine = (t: number) => { const j = debutJour(t); const d = (new Date(j).getUTCDay() + 6) % 7; return j - d * JOUR; };
 export const debutMois = (t: number) => { const d = new Date(t); return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1); };
 
-/** Les paiements qui ont rapporté de l'argent (payés), avec ou sans tes propres achats. */
-export const encaisses = (ps: Paiement[], avecMoi = false) => ps.filter(p => p.statut === 'completed' && p.payeLe != null && (avecMoi || !p.toi));
+/** Les paiements qui ont rapporté de l'argent (payés), avec ou sans les achats d'essai de l'équipe. */
+export const encaisses = (ps: Paiement[], avecMoi = false) => ps.filter(p => p.statut === 'completed' && p.payeLe != null && (avecMoi || !p.equipe));
 
 function ajouter(s: Somme, p: Paiement) { s.montant += p.montant; s.n += 1; s.etincelles += p.etincelles; }
 

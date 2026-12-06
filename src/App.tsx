@@ -106,6 +106,7 @@ const AdminStats = lazy(() => import("./pages/admin/AdminStats"));
 const AdminKorisCredit = lazy(
   () => import("./pages/admin/AdminKorisCredit")
 );
+const AdminPaiements = lazy(() => import("./pages/admin/AdminPaiements"));
 const FAQ = lazy(() => import("./pages/FAQ"));
 const Contact = lazy(() => import("./pages/Contact"));
 const Privacy = lazy(() => import("./pages/Privacy"));
@@ -302,6 +303,14 @@ const AppChrome: React.FC = () => {
               element={
                 <ProtectedRoute userType="admin">
                   <AdminKorisCredit />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin/paiements"
+              element={
+                <ProtectedRoute userType="admin">
+                  <AdminPaiements />
                 </ProtectedRoute>
               }
             />

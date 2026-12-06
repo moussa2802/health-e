@@ -2,17 +2,17 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { resume, parJour, grilleMois, totalMois, abandonne, fcfa, debutSemaine, type Paiement } from '../../src/utils/paiements';
 
-const P = (o: Partial<Paiement>): Paiement => ({ id: 'x', at: null, payeLe: null, montant: 0, prix: 0, etincelles: 0, pack: '', moyen: 'wave', statut: 'completed', client: 'A', toi: false, anomalie: null, ...o });
+const P = (o: Partial<Paiement>): Paiement => ({ id: 'x', at: null, payeLe: null, montant: 0, prix: 0, etincelles: 0, pack: '', moyen: 'wave', statut: 'completed', client: 'A', equipe: false, anomalie: null, ...o });
 const t = (s: string) => Date.parse(s);
 const NOW = t('2026-12-06T15:00:00Z'); // un dimanche
 
-test('resume : jour, semaine (depuis lundi), mois, total, sans les commandes non payées ni tes achats', () => {
+test('resume : jour, semaine (depuis lundi), mois, total, sans les commandes non payées ni les essais de l’équipe', () => {
   const ps = [
     P({ payeLe: t('2026-12-06T09:00:00Z'), montant: 1000, etincelles: 55 }),
     P({ payeLe: t('2026-12-01T09:00:00Z'), montant: 500, etincelles: 25 }), // mardi 1er
     P({ payeLe: t('2026-11-30T23:00:00Z'), montant: 2500, etincelles: 150 }), // lundi 30/11 : cette semaine, mais le mois d'avant
     P({ statut: 'pending', at: t('2026-12-06T10:00:00Z'), prix: 5000 }),
-    P({ payeLe: t('2026-12-06T10:00:00Z'), montant: 5000, toi: true }),
+    P({ payeLe: t('2026-12-06T10:00:00Z'), montant: 5000, equipe: true }),
   ];
   const r = resume(ps, NOW);
   assert.deepEqual([r.jour.montant, r.semaine.montant, r.mois.montant, r.total.montant], [1000, 4000, 1500, 4000]);
