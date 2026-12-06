@@ -20,6 +20,7 @@ import CommunityPanel from '../../components/accueil/CommunityPanel';
 import ChannelsAdmin from '../../components/accueil/ChannelsAdmin';
 import BoxAdmin from '../../components/accueil/BoxAdmin';
 import CasDuSoirAdmin from '../../components/accueil/CasDuSoirAdmin';
+import { adminBoxStats } from '../../services/boxService';
 import HomeAdmin from '../../components/accueil/HomeAdmin';
 import PracticesAdmin from '../../components/accueil/PracticesAdmin';
 import ProsAdmin from '../../components/pro/ProsAdmin';
@@ -182,6 +183,8 @@ const DrLoConsole: React.FC = () => {
   const { authReady, isAuthenticated, currentUser } = useAuth();
   const [role, setRole] = useState<'unknown' | 'drlo' | 'pro' | 'none'>('unknown');
   const [prosPending, setProsPending] = useState(0);
+  // Questions anonymes pas encore lues : le chiffre sur l'onglet « Boîte »
+  const [boxNonLues, setBoxNonLues] = useState(0);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loginError, setLoginError] = useState('');
@@ -195,6 +198,7 @@ const DrLoConsole: React.FC = () => {
   const setTabRaw = (t: Tab) => { setTabState(t); try { sessionStorage.setItem(TAB_KEY, t); } catch { /* ignore */ } };
   const [activity, setActivity] = useState<{ community: number; distress: number; byBroadcast: Record<string, number> }>({ community: 0, distress: 0, byBroadcast: {} });
   const chBadge = useChannelsActivity(role === 'drlo' || role === 'pro', tab);
+  useEffect(() => { if (role === 'drlo') adminBoxStats().then(s => setBoxNonLues(s.nonLues)).catch(() => {}); }, [role, tab]);
   const loadActivity = () => { getDrloActivity().then(setActivity).catch(() => {}); };
   const setTab = (t: typeof tab) => {
     if (tab === 'community' && t !== 'community') markCommunitySeen().then(loadActivity).catch(() => {});
@@ -293,7 +297,7 @@ const DrLoConsole: React.FC = () => {
       )}
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 14, alignItems: 'center' }}>
         {(role === 'pro' ? (['channels', 'penc', 'profile'] as const) : (['pending', 'done', 'community', 'channels', 'penc', 'pros', 'practices', 'home', 'box', 'cas', 'bench'] as const)).map(t => {
-          const n = t === 'pending' ? pendingCount : t === 'community' && tab !== 'community' ? activity.community : t === 'channels' ? chBadge : t === 'pros' ? prosPending : 0;
+          const n = t === 'pending' ? pendingCount : t === 'community' && tab !== 'community' ? activity.community : t === 'channels' ? chBadge : t === 'pros' ? prosPending : t === 'box' ? boxNonLues : 0;
           const label = t === 'pending' ? 'À répondre' : t === 'done' ? 'Répondues' : t === 'community' ? 'Ma communauté' : t === 'channels' ? 'Chaînes' : t === 'pros' ? 'Pros' : t === 'penc' ? 'Pénc' : t === 'profile' ? 'Mon profil' : t === 'practices' ? 'Pratiques' : t === 'home' ? 'Accueil' : t === 'box' ? 'Boîte' : t === 'cas' ? 'Cas du soir' : 'Banc d\'essai';
           return (
             <button key={t} onClick={() => setTab(t)} className="drl-btn" aria-label={n > 0 ? `${label} : ${n} nouveauté${n > 1 ? 's' : ''}` : label}
@@ -308,7 +312,7 @@ const DrLoConsole: React.FC = () => {
         </button>
       </div>
       {error && <p role="alert" style={{ color: '#F09A7A', fontSize: 14 }}>{error}</p>}
-      {tab === 'penc' ? <PencAdmin palette={palette} /> : tab === 'pros' && role === 'drlo' ? <ProsAdmin palette={palette} onCount={setProsPending} /> : tab === 'profile' && role === 'pro' ? <ProProfile palette={palette} /> : tab === 'community' ? <CommunityPanel palette={palette} newByBroadcast={activity.byBroadcast} /> : tab === 'channels' ? <ChannelsAdmin palette={palette} /> : tab === 'practices' ? <PracticesAdmin palette={palette} /> : tab === 'home' ? <HomeAdmin palette={palette} /> : tab === 'box' ? <BoxAdmin palette={palette} /> : tab === 'cas' ? <CasDuSoirAdmin palette={palette} /> : tab === 'bench' && currentUser ? <DrloBench uid={currentUser.id} palette={palette} /> : loading && items.length === 0 ? <Loader2 className="animate-spin" style={{ marginTop: 20 }} /> : (
+      {tab === 'penc' ? <PencAdmin palette={palette} /> : tab === 'pros' && role === 'drlo' ? <ProsAdmin palette={palette} onCount={setProsPending} /> : tab === 'profile' && role === 'pro' ? <ProProfile palette={palette} /> : tab === 'community' ? <CommunityPanel palette={palette} newByBroadcast={activity.byBroadcast} /> : tab === 'channels' ? <ChannelsAdmin palette={palette} /> : tab === 'practices' ? <PracticesAdmin palette={palette} /> : tab === 'home' ? <HomeAdmin palette={palette} /> : tab === 'box' ? <BoxAdmin palette={palette} onNonLues={setBoxNonLues} /> : tab === 'cas' ? <CasDuSoirAdmin palette={palette} /> : tab === 'bench' && currentUser ? <DrloBench uid={currentUser.id} palette={palette} /> : loading && items.length === 0 ? <Loader2 className="animate-spin" style={{ marginTop: 20 }} /> : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12, marginTop: 14 }}>
           {list.length === 0 && <p style={{ color: DC.faint, fontSize: 14 }}>{tab === 'pending' ? 'Aucune question en attente. 🙏' : 'Pas encore de réponse envoyée.'}</p>}
           {list.map(q => (

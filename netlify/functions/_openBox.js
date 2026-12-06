@@ -125,4 +125,25 @@ function mineView(id, row) {
   return { id, state: 'waiting' };
 }
 
-module.exports = { REACTIONS, reactionsDe, chiffresPublics, visiteurHash, TOPICS, OTHER_TOPIC, classifyTopic, cleanIds, mineView, MIN, MAX, MAX_ANSWER, PER_DAY, GLOBAL_PER_DAY, STATUSES, cleanQuestion, dayKey, fingerprint, allow, cleanDecision, publicAnswers };
+/** Le message envoyé à la personne qui a demandé à être prévenue (null : on ne prévient pas, mais on oublie son compte). */
+function messageReponse(status) {
+  if (status === 'site') return { kind: 'drlo_answer', title: 'Health-e', body: 'Dr Lô a répondu à ta question anonyme. Viens la lire.', inboxTitle: 'Dr Lô a répondu à ta question', inboxBody: 'Ta question anonyme a reçu une réponse. Elle t\'attend dans « Tes questions ».', link: '/boite-a-questions' };
+  if (status === 'video') return { kind: 'drlo_answer', title: 'Health-e', body: 'Dr Lô répond à ta question anonyme dans une vidéo.', inboxTitle: 'Ta question aura une réponse en vidéo', inboxBody: 'Dr Lô répond à ta question anonyme dans une vidéo, sur ses réseaux.', link: '/boite-a-questions' };
+  return null;
+}
+
+/** Les chiffres de la boîte pour Dr Lô : questions par état, et le total des vues et réactions des réponses publiées. */
+function statistiques(rows) {
+  const st = { nonLues: 0, recues: 0, attente: 0, site: 0, video: 0, sansSuite: 0, vues: 0, utile: 0, moi: 0, pasclair: 0, semaine: 0 };
+  const semaine = Date.now() - 7 * 86400000;
+  for (const q of rows) {
+    st.recues += 1;
+    if (ms(q.createdAt) >= semaine) st.semaine += 1;
+    if (q.status === 'new' && !q.readAt) st.nonLues += 1;
+    if (q.status === 'new') st.attente += 1; else if (q.status === 'site') st.site += 1; else if (q.status === 'video') st.video += 1; else if (q.status === 'skipped') st.sansSuite += 1;
+    if (q.status === 'site') { const r = reactionsDe(q); st.vues += Math.max(0, Number(q.vues) || 0); st.utile += r.utile; st.moi += r.moi; st.pasclair += r.pasclair; }
+  }
+  return st;
+}
+
+module.exports = { messageReponse, statistiques, REACTIONS, reactionsDe, chiffresPublics, visiteurHash, TOPICS, OTHER_TOPIC, classifyTopic, cleanIds, mineView, MIN, MAX, MAX_ANSWER, PER_DAY, GLOBAL_PER_DAY, STATUSES, cleanQuestion, dayKey, fingerprint, allow, cleanDecision, publicAnswers };

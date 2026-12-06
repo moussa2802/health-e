@@ -11,7 +11,7 @@ export interface BoxAnswer { id: string; question: string; answer: string; at: n
 export type Reaction = 'utile' | 'moi' | 'pasclair';
 export interface BoxTopic { id: string; label: string }
 export type BoxStatus = 'new' | 'site' | 'video' | 'skipped';
-export interface BoxItem { vues?: number; reactions?: { utile: number; moi: number; pasclair: number }; id: string; text: string; crisis: boolean; status: BoxStatus; createdAt: number; publicText: string; answer: string; note: string; topic?: string; topicAuto?: string }
+export interface BoxItem { lu?: boolean; answeredAt?: number; vues?: number; reactions?: { utile: number; moi: number; pasclair: number }; id: string; text: string; crisis: boolean; status: BoxStatus; createdAt: number; publicText: string; answer: string; note: string; topic?: string; topicAuto?: string }
 export type MineState = 'waiting' | 'answered' | 'video' | 'closed' | 'gone';
 export interface MineStatus { id: string; state: MineState; question?: string; answer?: string; at?: number; topic?: string }
 /** Une question déposée depuis cet appareil : seul son texte reste ici, jamais sur un compte. */
@@ -24,14 +24,18 @@ export async function getBox(): Promise<{ answers: BoxAnswer[]; topics: BoxTopic
   return { answers: d.answers ?? [], topics: d.topics ?? [], waiting: typeof d.waiting === 'number' ? d.waiting : null };
 }
 
-/** Dépose une question, sans compte. `website` est un piège à robots : il reste vide. */
-export async function sendBoxQuestion(text: string): Promise<{ support: boolean; id: string | null }> {
+/**
+ * Dépose une question, sans compte. `website` est un piège à robots : il reste vide.
+ * prevenir : la personne connectée veut être prévenue de la réponse ; son jeton part avec la question, le serveur garde son compte À PART.
+ */
+export async function sendBoxQuestion(text: string, prevenir = false): Promise<{ support: boolean; id: string | null; prevenu: boolean }> {
   let res: Response;
-  try { res = await fetch(URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'send', text, website: '' }) }); }
+  const body = JSON.stringify({ action: 'send', text, website: '', ...(prevenir ? { prevenir: true } : {}) });
+  try { res = prevenir ? await authedFetch(URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body }) : await fetch(URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body }); }
   catch { throw new Error('Pas de connexion. Vérifie ton réseau et réessaie.'); }
-  const data = await res.json().catch(() => null) as { error?: string; support?: boolean; id?: string } | null;
+  const data = await res.json().catch(() => null) as { error?: string; support?: boolean; id?: string; prevenu?: boolean } | null;
   if (!res.ok || !data) throw new Error(data?.error ?? 'La boîte ne répond pas pour le moment. Réessaie dans un instant.');
-  return { support: !!data.support, id: data.id ?? null };
+  return { support: !!data.support, id: data.id ?? null, prevenu: !!data.prevenu };
 }
 
 /** L'état des questions de cet appareil (en attente, répondue, en vidéo, sans réponse écrite). */
@@ -83,6 +87,10 @@ export function rememberMyQuestion(q: MyQuestion): MyQuestion[] {
   writeMyQuestions(list);
   return list;
 }
+// Les réponses à mes questions que j'ai déjà vues (pour l'avis « Dr Lô a répondu » de l'accueil)
+const MINE_SEEN_KEY = 'healthe.box.mine.seen';
+export function readMineSeen(): Set<string> { try { return new Set<string>(JSON.parse(localStorage.getItem(MINE_SEEN_KEY) || '[]')); } catch { return new Set<string>(); } }
+export function markMineSeen(ids: string[]): void { try { localStorage.setItem(MINE_SEEN_KEY, JSON.stringify([...new Set([...readMineSeen(), ...ids])].slice(-50))); } catch { /* la page marche sans */ } }
 export function forgetMyQuestion(id: string): MyQuestion[] {
   const list = readMyQuestions().filter(x => x.id !== id);
   writeMyQuestions(list);
@@ -97,4 +105,7 @@ async function admin<T>(body: Record<string, unknown>): Promise<T> {
 }
 export const adminBoxList = () => admin<{ items: BoxItem[] }>({ action: 'list' });
 export const adminBoxDecide = (id: string, d: { status: BoxStatus; publicText?: string; answer?: string; note?: string; topic?: string }) => admin<{ ok: boolean }>({ action: 'decide', id, ...d });
+export interface BoxStats { nonLues: number; recues: number; attente: number; site: number; video: number; sansSuite: number; vues: number; utile: number; moi: number; pasclair: number; semaine: number }
+export const adminBoxMarquerLu = (ids: string[]) => admin<{ ok: boolean }>({ action: 'lu', ids });
+export const adminBoxStats = () => admin<BoxStats>({ action: 'stats' });
 export const adminBoxRemove = (id: string) => admin<{ ok: boolean }>({ action: 'remove', id });

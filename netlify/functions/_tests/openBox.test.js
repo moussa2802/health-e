@@ -89,3 +89,21 @@ test('mes questions : identifiants nettoyés, état sans fuite', () => {
   const a = B.mineView('i', { status: 'site', publicText: 'Pourquoi je dors mal ?', answer: 'Le stress.', answeredAt: 7, text: 'secret' });
   assert.strictEqual(a.state, 'answered'); assert.ok(!JSON.stringify(a).includes('secret'));
 });
+
+test('chiffres de la boîte : états, non lues, vues et réactions des réponses publiées seulement', () => {
+  const st = B.statistiques([
+    { status: 'new', createdAt: Date.now() },
+    { status: 'new', readAt: 1, createdAt: 0 },
+    { status: 'site', vues: 10, reactions: { utile: 3, moi: 1, pasclair: 1 } },
+    { status: 'video', vues: 99 },
+    { status: 'skipped' },
+  ]);
+  assert.deepStrictEqual([st.recues, st.nonLues, st.attente, st.site, st.video, st.sansSuite, st.semaine], [5, 1, 2, 1, 1, 1, 1]);
+  assert.deepStrictEqual([st.vues, st.utile, st.moi, st.pasclair], [10, 3, 1, 1]);
+});
+test('prévenir la personne : réponse écrite ou vidéo, jamais pour « sans suite »', () => {
+  assert.strictEqual(B.messageReponse('site').link, '/boite-a-questions');
+  assert.strictEqual(B.messageReponse('video').kind, 'drlo_answer');
+  assert.strictEqual(B.messageReponse('skipped'), null);
+  assert.ok(!/1515|SAMU/.test(JSON.stringify(B.messageReponse('site'))));
+});

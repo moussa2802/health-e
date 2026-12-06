@@ -30,6 +30,7 @@ import { getCompanionColor } from '../utils/companion';
 import { GrewCard } from '../components/accueil/CompanionGrowth';
 import AccueilSeoSections from '../components/accueil/AccueilSeoSections';
 import { useAuth } from '../contexts/AuthContext';
+import { getMineStatus, readMineSeen, readMyQuestions } from '../services/boxService';
 import { getOnboardingProfile } from '../utils/onboardingProfile';
 import { getScaleById } from '../data/scales';
 import { getScaleMeta } from '../utils/scaleMeta';
@@ -145,13 +146,29 @@ const Discover: React.FC<{ feed: HomeFeed | null; connected: boolean; channels?:
   );
 };
 
-/** La boîte à questions : anonyme, sans compte, sans promesse de réponse. */
-const AskBox: React.FC = () => (
-  <>
-    <SectionTitle>Une question que tu n'oses pas poser ?</SectionTitle>
-    <WideLink to="/boite-a-questions" title="Dépose-la, en anonyme" sub="L'équipe lit tout et répond à certaines : ici, ou dans une vidéo." tint={DC.confier} icon={<MessageCircleQuestion size={24} color={DC.confier} aria-hidden="true" />} />
-  </>
-);
+/**
+ * La boîte à questions : anonyme, sans compte, sans promesse de réponse.
+ * Si une question déposée depuis cet appareil a reçu une réponse pas encore lue, la carte le dit (rien ne quitte l'appareil, sauf les identifiants des questions).
+ */
+const AskBox: React.FC = () => {
+  const [nouvelles, setNouvelles] = useState(0);
+  useEffect(() => {
+    const ids = readMyQuestions().map(q => q.id);
+    if (!ids.length) return;
+    let vivant = true;
+    const vues = readMineSeen();
+    getMineStatus(ids).then(list => { if (vivant) setNouvelles(list.filter(s => (s.state === 'answered' || s.state === 'video') && !vues.has(s.id)).length); }).catch(() => {});
+    return () => { vivant = false; };
+  }, []);
+  return (
+    <>
+      <SectionTitle>Une question que tu n'oses pas poser ?</SectionTitle>
+      {nouvelles > 0
+        ? <WideLink to="/boite-a-questions" kicker="NOUVEAU" title={nouvelles > 1 ? `Dr Lô a répondu à ${nouvelles} de tes questions` : 'Dr Lô a répondu à ta question'} sub="Ta réponse t'attend dans « Tes questions »." tint={DC.gold} icon={<MessageCircleQuestion size={24} color={DC.gold} aria-hidden="true" />} />
+        : <WideLink to="/boite-a-questions" title="Dépose-la, en anonyme" sub="L'équipe lit tout et répond à certaines : ici, ou dans une vidéo." tint={DC.confier} icon={<MessageCircleQuestion size={24} color={DC.confier} aria-hidden="true" />} />}
+    </>
+  );
+};
 
 const WhenItRises: React.FC<{ confier?: boolean }> = ({ confier = true }) => {
   const navigate = useNavigate();

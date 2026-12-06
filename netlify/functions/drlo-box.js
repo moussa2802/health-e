@@ -2,16 +2,22 @@
  * drlo-box — la boîte à questions anonyme.
  *   GET                           → { answers, topics, waiting } : réponses écrites par Dr Lô (avec leur thème) et nombre de questions en attente (public).
  *   POST { action:'mine', ids }             → l'état des questions déposées depuis cet appareil (waiting / answered / video / closed).
- *   POST { action:'send', text, website? }  → dépose une question, sans compte (website = piège à robots, doit rester vide).
+ *   POST { action:'send', text, website?, prevenir? } → dépose une question, sans compte (website = piège à robots, doit rester vide).
+ *        prevenir:true avec un jeton Firebase : la personne connectée veut être prévenue de la réponse. Son compte est gardé À PART
+ *        (openBoxNotify/{questionId} { uid }), jamais sur la question ni dans l'espace Dr Lô, et effacé dès qu'elle est prévenue.
  *   POST { action:'react', id, kind, visiteurId } → « utile » | « moi » | « pasclair » (privé) | null pour annuler : une réaction par visiteur et par réponse.
  *   POST { action:'view', id, visiteurId }  → une vue de plus (une seule par visiteur et par réponse).
  *   POST { action:'list' }                  → (espace Dr Lô) les questions reçues.
  *   POST { action:'decide', id, status, publicText?, answer?, note? } → (espace Dr Lô) répondre sur le site, en vidéo, ou classer.
  *   POST { action:'remove', id }            → (espace Dr Lô) supprimer.
- * Aucune identité n'est enregistrée. L'espace Dr Lô demande le rôle staff/{uid}.drlo === true.
+ * Aucune identité n'est enregistrée avec la question. L'espace Dr Lô demande le rôle staff/{uid}.drlo === true.
+ *   POST { action:'lu', ids }               → (espace Dr Lô) marque des questions comme lues (readAt), pour voir d'un coup d'œil les non lues.
+ *   POST { action:'stats' }                 → (espace Dr Lô) les chiffres de la boîte : questions par état, vues et réactions de chaque réponse.
  */
 const { admin, db, verifyAuth } = require('./_firebase');
 const B = require('./_openBox');
+const { sendToUser } = require('./_push');
+const NOTIFY = () => db.collection('openBoxNotify');
 
 const headers = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'Content-Type, Authorization', 'Content-Type': 'application/json' };
 const reply = (statusCode, body, extra = {}) => ({ statusCode, headers: { ...headers, ...extra }, body: JSON.stringify(body) });
@@ -65,7 +71,12 @@ exports.handler = async (event) => {
         return reply(429, { error: verdict.reason === 'device' ? 'Tu as déjà déposé plusieurs questions aujourd\'hui. Reviens demain.' : 'La boîte est pleine pour aujourd\'hui. Reviens demain.' });
       }
       const added = await COL().add({ text: q.text, crisis: q.crisis, status: 'new', createdAt: admin.firestore.Timestamp.now() });
-      return reply(200, { ok: true, support: q.crisis, id: added.id });
+      let prevenu = false;
+      if (body.prevenir === true) {
+        const u = await verifyAuth(event).catch(() => null);
+        if (u) { await NOTIFY().doc(added.id).set({ uid: u.uid, at: admin.firestore.Timestamp.now() }).then(() => { prevenu = true; }).catch(() => {}); }
+      }
+      return reply(200, { ok: true, support: q.crisis, id: added.id, prevenu });
     }
 
     if (body.action === 'react' || body.action === 'view') {
@@ -118,7 +129,18 @@ exports.handler = async (event) => {
 
     if (body.action === 'list') {
       const s = await COL().orderBy('createdAt', 'desc').limit(200).get();
-      return reply(200, { items: s.docs.map((d) => { const q = d.data(); return { id: d.id, text: q.text, crisis: !!q.crisis, status: q.status, createdAt: ms(q.createdAt), publicText: q.publicText || '', answer: q.answer || '', note: q.note || '', topic: q.topic || '', topicAuto: q.status === 'site' ? B.classifyTopic(q) : '', vues: Number(q.vues) || 0, reactions: B.reactionsDe(q) }; }) });
+      return reply(200, { items: s.docs.map((d) => { const q = d.data(); return { id: d.id, text: q.text, crisis: !!q.crisis, status: q.status, createdAt: ms(q.createdAt), answeredAt: ms(q.answeredAt), lu: !!q.readAt, publicText: q.publicText || '', answer: q.answer || '', note: q.note || '', topic: q.topic || '', topicAuto: q.status === 'site' ? B.classifyTopic(q) : '', vues: Number(q.vues) || 0, reactions: B.reactionsDe(q) }; }) });
+    }
+    if (body.action === 'lu') {
+      const ids = B.cleanIds(body.ids, 200);
+      const batch = db.batch(); const now = admin.firestore.Timestamp.now();
+      ids.forEach((i) => batch.set(COL().doc(i), { readAt: now }, { merge: true }));
+      if (ids.length) await batch.commit();
+      return reply(200, { ok: true, n: ids.length });
+    }
+    if (body.action === 'stats') {
+      const s = await COL().select('status', 'vues', 'reactions', 'createdAt', 'readAt').get();
+      return reply(200, B.statistiques(s.docs.map((d) => d.data())));
     }
     if (!body.id) return reply(400, { error: 'Question manquante' });
     const ref = COL().doc(String(body.id));
@@ -131,7 +153,17 @@ exports.handler = async (event) => {
       const patch = { status: r.status, note: r.note || '', decidedAt: admin.firestore.Timestamp.now() };
       if (r.status === 'site') { patch.publicText = r.publicText; patch.answer = r.answer; patch.answeredAt = admin.firestore.Timestamp.now(); patch.topic = r.topic || ''; }
       await ref.set(patch, { merge: true });
-      return reply(200, { ok: true });
+      // La personne avait demandé à être prévenue (connectée) : un message dans « Mes notifications » et sur son téléphone, puis on oublie son compte
+      let prevenu = false;
+      if (r.status !== 'new') {
+        const n = await NOTIFY().doc(ref.id).get().catch(() => null);
+        if (n && n.exists) {
+          const msg = B.messageReponse(r.status);
+          if (msg) { await sendToUser(n.data().uid, msg).then(() => { prevenu = true; }).catch((e) => console.warn('box notify', e.message)); }
+          await n.ref.delete().catch(() => {});
+        }
+      }
+      return reply(200, { ok: true, prevenu });
     }
     return reply(400, { error: 'Action inconnue' });
   } catch (e) {

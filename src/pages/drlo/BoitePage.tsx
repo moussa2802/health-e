@@ -13,10 +13,11 @@ import { ChevronDown, Clock, Lock, Pin, Phone, Search, Video, X } from 'lucide-r
 import DrLoShell, { DC, card, usePalette } from '../../components/accueil/DrLoShell';
 import { RealDrLoPhoto } from '../../components/accueil/RealDrLoBadge';
 import {
-  compterVue, forgetMyQuestion, getBox, getMineStatus, readMyQuestions, readReactions, reagir, rememberMyQuestion, sendBoxQuestion,
+  compterVue, forgetMyQuestion, getBox, getMineStatus, markMineSeen, readMyQuestions, readReactions, reagir, rememberMyQuestion, sendBoxQuestion,
   type BoxAnswer, type BoxTopic, type MineStatus, type MyQuestion, type Reaction,
 } from '../../services/boxService';
 import { pageTitle } from './outilsShared';
+import { useAuth } from '../../contexts/AuthContext';
 
 const MAX = 500;
 const PAGE = 6;
@@ -70,7 +71,9 @@ const BoitePage: React.FC = () => {
   const palette = usePalette();
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
-  const [sent, setSent] = useState<null | { support: boolean }>(null);
+  const [sent, setSent] = useState<null | { support: boolean; prevenu: boolean }>(null);
+  const { currentUser } = useAuth();
+  const [prevenir, setPrevenir] = useState(true);
   const [error, setError] = useState('');
   const [answers, setAnswers] = useState<BoxAnswer[]>([]);
   const [topics, setTopics] = useState<BoxTopic[]>([]);
@@ -96,6 +99,8 @@ const BoitePage: React.FC = () => {
       list.forEach(s => { map[s.id] = s; });
       setStatus(map);
       list.filter(s => s.state === 'gone').forEach(s => setMine(forgetMyQuestion(s.id)));
+      // Les réponses affichées ici sont « vues » : l'avis de l'accueil disparaît
+      markMineSeen(list.filter(s => s.state === 'answered' || s.state === 'video').map(s => s.id));
     }).catch(() => {});
   }, [ids]);
 
@@ -104,9 +109,9 @@ const BoitePage: React.FC = () => {
     setBusy(true); setError('');
     try {
       const asked = text.trim();
-      const r = await sendBoxQuestion(asked);
+      const r = await sendBoxQuestion(asked, !!currentUser && prevenir);
       if (r.id) setMine(rememberMyQuestion({ id: r.id, text: asked, at: Date.now() }));
-      setSent({ support: r.support }); setText('');
+      setSent({ support: r.support, prevenu: r.prevenu }); setText('');
     } catch (e) { setError(e instanceof Error ? e.message : 'Erreur'); }
     finally { setBusy(false); }
   };
@@ -228,6 +233,21 @@ const BoitePage: React.FC = () => {
           <h2 id="box-mine" style={{ margin: '0 0 4px', display: 'flex', alignItems: 'center', gap: 8, fontFamily: 'Fraunces, serif', fontSize: 20, fontWeight: 600, color: DC.title }}>
             <Pin size={18} color={palette.accent} aria-hidden="true" /> Tes questions
           </h2>
+          {(() => {
+            const n = { attente: 0, repondues: 0, video: 0, sans: 0 };
+            mine.forEach(q => { const st = status[q.id]?.state; if (st === 'answered') n.repondues += 1; else if (st === 'video') n.video += 1; else if (st === 'closed') n.sans += 1; else if (st === 'waiting') n.attente += 1; });
+            const parts = [
+              n.repondues ? { t: `${n.repondues} répondue${n.repondues > 1 ? 's' : ''}`, c: palette.accent } : null,
+              n.video ? { t: `${n.video} en vidéo`, c: palette.accent } : null,
+              n.attente ? { t: `${n.attente} en attente de réponse`, c: DC.soft } : null,
+              n.sans ? { t: `${n.sans} sans réponse écrite`, c: DC.faint } : null,
+            ].filter(Boolean) as { t: string; c: string }[];
+            return parts.length > 0 ? (
+              <div role="status" style={{ display: 'flex', flexWrap: 'wrap', gap: 6, margin: '6px 0 8px' }}>
+                {parts.map(p => <span key={p.t} style={{ padding: '4px 12px', borderRadius: 999, border: `1px solid ${p.c}`, color: p.c, fontSize: 14, fontWeight: 700 }}>{p.t}</span>)}
+              </div>
+            ) : null;
+          })()}
           <p style={{ margin: '0 0 10px', fontSize: 13, lineHeight: 1.45, color: DC.faint }}>Gardées seulement sur cet appareil : si tu changes de téléphone ou vides les données du navigateur, elles ne s'affichent plus ici.</p>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
             {(toutesMes ? mine : mine.slice(0, 2)).map(q => {
@@ -320,6 +340,9 @@ const BoitePage: React.FC = () => {
         </section>
       )}
 
+      {/* Place sous le dernier élément : le bouton « Poser ma question » (fixé en bas) ne cache plus « Voir … de plus » */}
+      <div aria-hidden="true" style={{ height: 96 }} />
+
       {/* Le geste principal, toujours visible : poser sa question, sans nom */}
       {!ecrire && (
         <button type="button" onClick={() => { setSent(null); setEcrire(true); }} className="drl-btn"
@@ -336,7 +359,8 @@ const BoitePage: React.FC = () => {
             {sent ? (
               <section style={{ marginTop: 18 }} aria-live="polite">
                 <p id="box-ecrire" style={{ margin: 0, fontFamily: 'Fraunces, serif', fontSize: 24, fontWeight: 600, color: DC.title }}>C'est déposé. Merci.</p>
-                <p style={{ margin: '8px 0 0', fontSize: 15, lineHeight: 1.5, color: DC.soft }}>Ta question est épinglée en haut de la page, dans « Tes questions ». Reviens : si Dr Lô répond ici, tu la verras à cet endroit.</p>
+                <p style={{ margin: '8px 0 0', fontSize: 15, lineHeight: 1.5, color: DC.soft }}>Ta question est épinglée en haut de la page, dans « Tes questions », marquée « En attente ». Quand Dr Lô répond, elle passe à « Dr Lô a répondu » et la réponse s'affiche à cet endroit.</p>
+                {sent.prevenu && <p style={{ margin: '8px 0 0', fontSize: 15, lineHeight: 1.5, color: DC.sage }}>Tu recevras aussi un message dans tes notifications dès qu'il répond.</p>}
                 {sent.support && (
                   <div role="alert" style={{ marginTop: 14, padding: 12, borderRadius: 14, border: '1px solid rgba(232,102,79,.5)', background: 'rgba(232,102,79,.1)' }}>
                     <p style={{ margin: 0, fontSize: 15, lineHeight: 1.5, color: DC.text }}>Ce que tu écris me fait penser que tu souffres. Ne reste pas avec ça sans en parler : parle à une personne de confiance, ou appelle maintenant le SAMU au <b>1515</b>.</p>
@@ -362,6 +386,14 @@ const BoitePage: React.FC = () => {
                       {AMORCES.map(a => <button key={a} type="button" onClick={() => { setText(a); zone.current?.focus(); }} className="drl-btn" style={{ minHeight: 40, padding: '0 14px', borderRadius: 999, border: `1px solid ${DC.line}`, background: 'transparent', color: DC.soft, fontSize: 14, cursor: 'pointer', fontFamily: 'inherit' }}>{a}</button>)}
                     </div>
                   </>
+                )}
+                {currentUser ? (
+                  <label style={{ display: 'flex', alignItems: 'flex-start', gap: 10, marginTop: 14, cursor: 'pointer' }}>
+                    <input type="checkbox" checked={prevenir} onChange={e => setPrevenir(e.target.checked)} style={{ width: 20, height: 20, marginTop: 2, flexShrink: 0 }} />
+                    <span style={{ fontSize: 14, lineHeight: 1.45, color: DC.text }}>Me prévenir quand Dr Lô répond<span style={{ display: 'block', fontSize: 13, color: DC.faint }}>Un message dans tes notifications. Ta question reste anonyme : Dr Lô ne voit pas qui l'a posée.</span></span>
+                  </label>
+                ) : (
+                  <p style={{ margin: '14px 0 0', fontSize: 13, lineHeight: 1.45, color: DC.faint }}>Sans compte, reviens sur cette page pour voir si Dr Lô a répondu. Avec un compte, tu peux aussi recevoir un message quand il répond.</p>
                 )}
                 {error && <p role="alert" style={{ margin: '10px 0 0', color: '#F09A7A', fontSize: 15 }}>{error}</p>}
                 <button type="button" onClick={send} disabled={busy} className="drl-btn"
